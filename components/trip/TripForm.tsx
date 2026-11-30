@@ -6,6 +6,7 @@ import {
   type TripFormState,
   type TripFormValues,
 } from "@/app/actions/validate-trip";
+import type { FlightSearchLink } from "@/lib/flights/search-links";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -24,6 +25,7 @@ const initialState: TripFormState = {
   errors: {},
   message: null,
   values: emptyValues,
+  links: [],
 };
 
 const fieldClassName =
@@ -43,6 +45,9 @@ export function TripForm() {
   function updateValue(field: TripFieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
   }
+
+  const showLinks =
+    state.links.length > 0 && sameValues(values, state.values);
 
   return (
     <section id="plan" className="scroll-mt-24 py-16 sm:py-24">
@@ -181,6 +186,7 @@ export function TripForm() {
               </p>
             ) : null}
           </form>
+          {showLinks ? <FlightSearchLinks links={state.links} /> : null}
         </Card>
       </Container>
     </section>
@@ -215,6 +221,60 @@ function Field({
         </p>
       ))}
     </div>
+  );
+}
+
+function sameValues(current: TripFormValues, submitted: TripFormValues) {
+  return (Object.keys(current) as TripFieldName[]).every(
+    (field) => current[field] === submitted[field],
+  );
+}
+
+function FlightSearchLinks({ links }: { links: FlightSearchLink[] }) {
+  return (
+    <div className="mt-8 border-t border-line pt-6">
+      <h3 className="text-lg font-semibold text-navy">חיפוש טיסות</h3>
+      <ul className="mt-4 grid gap-3">
+        {links.map((link) => (
+          <li key={link.provider}>
+            <a
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-full items-center justify-between gap-4 rounded-2xl bg-paper px-4 py-4 ring-1 ring-line transition-colors hover:bg-sky-soft"
+            >
+              <span>
+                <span dir="ltr" className="block text-start font-semibold text-navy">
+                  {link.provider}
+                </span>
+                <span className="mt-1 block text-sm text-muted">חיפוש לפי הפרטים שנבדקו</span>
+              </span>
+              <ExternalIcon />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ExternalIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-sky-deep" fill="none" aria-hidden="true">
+      <path
+        d="M10 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V14"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M13 5h6v6M19 5l-8 8"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

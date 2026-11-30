@@ -1,6 +1,10 @@
 "use server";
 
 import {
+  buildFlightSearchLinks,
+  type FlightSearchLink,
+} from "@/lib/flights/search-links";
+import {
   tripFields,
   validateTripForm,
   type TripFieldName,
@@ -13,6 +17,7 @@ export type TripFormState = {
   errors: TripFormErrors;
   message: string | null;
   values: TripFormValues;
+  links: FlightSearchLink[];
 };
 
 function readSubmittedValues(formData: FormData): TripFormValues {
@@ -34,8 +39,13 @@ export async function submitTripDetails(
   const result = validateTripForm(formData);
 
   if (!result.ok) {
-    return { errors: result.errors, message: null, values };
+    return { errors: result.errors, message: null, values, links: [] };
   }
 
-  return { errors: {}, message: "הפרטים תקינים.", values };
+  return {
+    errors: {},
+    message: "הפרטים תקינים.",
+    values,
+    links: buildFlightSearchLinks(result.data),
+  };
 }
