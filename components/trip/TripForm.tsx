@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import {
   submitTripDetails,
+  type CityChoice,
   type TripFormState,
   type TripFormValues,
 } from "@/app/actions/validate-trip";
@@ -24,8 +25,11 @@ const emptyValues: TripFormValues = {
 const initialState: TripFormState = {
   errors: {},
   message: null,
+  serviceMessage: null,
   values: emptyValues,
   links: [],
+  originChoices: [],
+  destinationChoices: [],
 };
 
 const fieldClassName =
@@ -37,17 +41,40 @@ export function TripForm() {
     initialState,
   );
   const [values, setValues] = useState(state.values);
+  const [originCityCode, setOriginCityCode] = useState("");
+  const [destinationCityCode, setDestinationCityCode] = useState("");
 
   useEffect(() => {
     setValues(state.values);
   }, [state.values]);
 
+  useEffect(() => {
+    if (!state.originChoices.some((city) => city.cityCode === originCityCode)) {
+      setOriginCityCode("");
+    }
+  }, [state.originChoices, originCityCode]);
+
+  useEffect(() => {
+    if (!state.destinationChoices.some((city) => city.cityCode === destinationCityCode)) {
+      setDestinationCityCode("");
+    }
+  }, [state.destinationChoices, destinationCityCode]);
+
   function updateValue(field: TripFieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
+    if (field === "origin") {
+      setOriginCityCode("");
+    }
+    if (field === "destination") {
+      setDestinationCityCode("");
+    }
   }
 
-  const showLinks =
-    state.links.length > 0 && sameValues(values, state.values);
+  const detailsMatch = sameValues(values, state.values);
+  const originChoices = detailsMatch ? state.originChoices : [];
+  const destinationChoices = detailsMatch ? state.destinationChoices : [];
+  const showLinks = !pending && detailsMatch && state.links.length > 0;
+  const serviceMessage = !pending && detailsMatch ? state.serviceMessage : null;
 
   return (
     <section id="plan" className="scroll-mt-24 py-16 sm:py-24">
@@ -58,7 +85,11 @@ export function TripForm() {
             <Field
               id="destination"
               label="יעד"
-              errors={state.errors.destination}
+              errors={
+                values.destination === state.values.destination
+                  ? state.errors.destination
+                  : undefined
+              }
             >
               <input
                 id="destination"
@@ -69,15 +100,33 @@ export function TripForm() {
                 onChange={(event) =>
                   updateValue("destination", event.target.value)
                 }
-                aria-invalid={Boolean(state.errors.destination?.length)}
+                aria-invalid={Boolean(
+                  values.destination === state.values.destination &&
+                    state.errors.destination?.length,
+                )}
                 aria-describedby={describedBy(
                   "destination",
-                  state.errors.destination,
+                  values.destination === state.values.destination
+                    ? state.errors.destination
+                    : undefined,
                 )}
                 className={fieldClassName}
               />
+              <CitySelect
+                name="destinationCityCode"
+                label="בחירת היעד"
+                cities={destinationChoices}
+                value={destinationCityCode}
+                onChange={setDestinationCityCode}
+              />
             </Field>
-            <Field id="origin" label="עיר יציאה" errors={state.errors.origin}>
+            <Field
+              id="origin"
+              label="עיר יציאה"
+              errors={
+                values.origin === state.values.origin ? state.errors.origin : undefined
+              }
+            >
               <input
                 id="origin"
                 name="origin"
@@ -85,9 +134,21 @@ export function TripForm() {
                 autoComplete="off"
                 value={values.origin}
                 onChange={(event) => updateValue("origin", event.target.value)}
-                aria-invalid={Boolean(state.errors.origin?.length)}
-                aria-describedby={describedBy("origin", state.errors.origin)}
+                aria-invalid={Boolean(
+                  values.origin === state.values.origin && state.errors.origin?.length,
+                )}
+                aria-describedby={describedBy(
+                  "origin",
+                  values.origin === state.values.origin ? state.errors.origin : undefined,
+                )}
                 className={fieldClassName}
+              />
+              <CitySelect
+                name="originCityCode"
+                label="בחירת עיר היציאה"
+                cities={originChoices}
+                value={originCityCode}
+                onChange={setOriginCityCode}
               />
             </Field>
             <Field
@@ -180,9 +241,14 @@ export function TripForm() {
                 בדיקת הפרטים
               </Button>
             </div>
-            {state.message ? (
+            {showLinks && state.message ? (
               <p role="status" className="text-sm font-medium text-navy">
                 {state.message}
+              </p>
+            ) : null}
+            {serviceMessage ? (
+              <p role="alert" className="text-sm font-medium text-red-600">
+                {serviceMessage}
               </p>
             ) : null}
           </form>
@@ -221,6 +287,43 @@ function Field({
         </p>
       ))}
     </div>
+  );
+}
+
+function CitySelect({
+  name,
+  label,
+  cities,
+  value,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  cities: CityChoice[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  if (cities.length === 0) {
+    return null;
+  }
+
+  return (
+    <select
+      name={name}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      aria-label={label}
+      className={`${fieldClassName} mt-3`}
+    >
+      <option value="">בחרו עיר</option>
+      {cities.map((city) => (
+        <option key={city.cityCode} value={city.cityCode}>
+          {city.name}
+          {city.countryCode ? ` (${city.countryCode})` : ""}
+          {` · ${city.cityCode}`}
+        </option>
+      ))}
+    </select>
   );
 }
 
