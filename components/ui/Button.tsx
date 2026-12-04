@@ -34,6 +34,7 @@ type ButtonNativeProps = Common & {
   type?: "button" | "submit";
   onClick?: () => void;
   disabled?: boolean;
+  "aria-busy"?: boolean;
 };
 
 function isLinkButton(
@@ -78,6 +79,7 @@ export function Button(props: ButtonLinkProps | ButtonNativeProps) {
       className={className}
       onClick={props.onClick}
       disabled={props.disabled}
+      aria-busy={props["aria-busy"]}
     >
       {props.children}
     </button>
