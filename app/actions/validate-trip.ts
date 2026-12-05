@@ -28,6 +28,8 @@ export type TripFormState = {
   links: FlightSearchLink[];
   originChoices: CityChoice[];
   destinationChoices: CityChoice[];
+  originCityCode: string | null;
+  destinationCityCode: string | null;
 };
 
 function readSubmittedValues(formData: FormData): TripFormValues {
@@ -91,6 +93,8 @@ export async function submitTripDetails(
       links: [],
       originChoices,
       destinationChoices,
+      originCityCode: null,
+      destinationCityCode: null,
     };
   }
 
@@ -102,6 +106,8 @@ export async function submitTripDetails(
     links: buildFlightSearchLinks(tripWithCityCodes(result.data, originCode, destinationCode)),
     originChoices: [],
     destinationChoices: [],
+    originCityCode: originCode,
+    destinationCityCode: destinationCode,
   };
 }
 
@@ -114,6 +120,8 @@ function emptySearchState(errors: TripFormErrors, values: TripFormValues): TripF
     links: [],
     originChoices: [],
     destinationChoices: [],
+    originCityCode: null,
+    destinationCityCode: null,
   };
 }
 

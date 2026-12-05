@@ -2,6 +2,10 @@
 
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import {
+  saveTripDetails,
+  type SaveTripState,
+} from "@/app/actions/save-trip";
+import {
   submitTripDetails,
   type CityChoice,
   type TripFormState,
@@ -11,7 +15,7 @@ import type { FlightSearchLink } from "@/lib/flights/search-links";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import type { TripFieldName } from "@/lib/validators/trip-form";
+import { tripFields, type TripFieldName } from "@/lib/validators/trip-form";
 
 const emptyValues: TripFormValues = {
   destination: "",
@@ -30,6 +34,14 @@ const initialState: TripFormState = {
   links: [],
   originChoices: [],
   destinationChoices: [],
+  originCityCode: null,
+  destinationCityCode: null,
+};
+
+const initialSaveState: SaveTripState = {
+  ok: null,
+  message: null,
+  values: null,
 };
 
 const fieldClassName =
@@ -39,6 +51,10 @@ export function TripForm() {
   const [state, action, pending] = useActionState(
     submitTripDetails,
     initialState,
+  );
+  const [saveState, saveAction, savePending] = useActionState(
+    saveTripDetails,
+    initialSaveState,
   );
   const [values, setValues] = useState(state.values);
   const [originCityCode, setOriginCityCode] = useState("");
@@ -75,6 +91,10 @@ export function TripForm() {
   const destinationChoices = detailsMatch ? state.destinationChoices : [];
   const showLinks = !pending && detailsMatch && state.links.length > 0;
   const serviceMessage = !pending && detailsMatch ? state.serviceMessage : null;
+  const saveMessage =
+    showLinks && saveState.values && sameValues(saveState.values, state.values)
+      ? saveState.message
+      : null;
 
   return (
     <section id="plan" className="scroll-mt-24 py-16 sm:py-24">
@@ -253,6 +273,36 @@ export function TripForm() {
               </p>
             ) : null}
           </form>
+          {showLinks ? (
+            <form action={saveAction} className="mt-5">
+              {tripFields.map((field) => (
+                <input key={field} type="hidden" name={field} value={state.values[field]} />
+              ))}
+              <input type="hidden" name="originCityCode" value={state.originCityCode ?? ""} />
+              <input
+                type="hidden"
+                name="destinationCityCode"
+                value={state.destinationCityCode ?? ""}
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={savePending}
+                aria-busy={savePending}
+              >
+                {savePending ? <SearchSpinner /> : null}
+                {savePending ? "שומר טיול..." : "שמור טיול"}
+              </Button>
+              {saveMessage ? (
+                <p
+                  role={saveState.ok ? "status" : "alert"}
+                  className={`mt-3 text-sm font-medium ${saveState.ok ? "text-navy" : "text-red-600"}`}
+                >
+                  {saveMessage}
+                </p>
+              ) : null}
+            </form>
+          ) : null}
           {showLinks ? <FlightSearchLinks links={state.links} /> : null}
         </Card>
       </Container>
