@@ -15,6 +15,7 @@ import {
   type TripFormErrors,
   type ValidTripForm,
 } from "@/lib/validators/trip-form";
+import { readClientRateLimitKey } from "@/lib/security/request-identity";
 
 export type TripFormValues = Record<TripFieldName, string>;
 
@@ -54,9 +55,18 @@ export async function submitTripDetails(
     return emptySearchState(result.errors, values);
   }
 
+  const rateLimitKey = await readClientRateLimitKey();
   const [originCity, destinationCity] = await Promise.all([
-    resolveCity(result.data.origin, readOptionalValue(formData, "originCityCode")),
-    resolveCity(result.data.destination, readOptionalValue(formData, "destinationCityCode")),
+    resolveCity(
+      result.data.origin,
+      readOptionalValue(formData, "originCityCode"),
+      rateLimitKey,
+    ),
+    resolveCity(
+      result.data.destination,
+      readOptionalValue(formData, "destinationCityCode"),
+      rateLimitKey,
+    ),
   ]);
 
   const errors: TripFormErrors = {};
@@ -143,8 +153,12 @@ type CityResolution =
   | { status: "field"; message: string; choices: CityChoice[] }
   | { status: "service"; message: string };
 
-async function resolveCity(cityName: string, selectedCode: string): Promise<CityResolution> {
-  const result = await searchCityCodes(cityName);
+async function resolveCity(
+  cityName: string,
+  selectedCode: string,
+  rateLimitKey: string,
+): Promise<CityResolution> {
+  const result = await searchCityCodes(cityName, { rateLimitKey });
 
   if (result.ok) {
     return { status: "resolved", city: result.city };

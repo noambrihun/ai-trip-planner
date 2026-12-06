@@ -1,4 +1,14 @@
 import * as z from "zod";
+import { readCityCodeCache, writeCityCodeCache } from "@/lib/db/city-code-cache";
+import {
+  airLabsMonthlyLimit,
+  cityCodeCacheTtlMs,
+  citySearchLimit,
+  citySearchWindowMs,
+  isCityCodeCacheEnabled,
+  missingCityCacheTtlMs,
+} from "@/lib/db/guard-settings";
+import { consumeMonthlyAirLabsRequest, consumeRateLimit } from "@/lib/db/rate-limit";
 
 const suggestUrl = "https://airlabs.co/api/v9/suggest";
 const minimumQueryLength = 3;
@@ -85,7 +95,10 @@ const messages = {
   invalidKey: "מפתח הגישה לשירות הערים אינו תקין.",
 } as const;
 
-export async function searchCityCodes(cityName: string): Promise<CityCodeSearchResult> {
+export async function searchCityCodes(
+  cityName: string,
+  options?: { rateLimitKey?: string },
+): Promise<CityCodeSearchResult> {
   assertServerOnly();
 
   const query = cityName.trim();
@@ -93,14 +106,37 @@ export async function searchCityCodes(cityName: string): Promise<CityCodeSearchR
     return { ok: false, code: "invalid_query", message: messages.invalidQuery };
   }
 
+  const searchLimit = await consumeRateLimit(
+    "city-search",
+    options?.rateLimitKey ?? "unscoped",
+    citySearchLimit,
+    citySearchWindowMs,
+  );
+  if (searchLimit !== "allowed") {
+    return { ok: false, code: "rate_limit", message: messages.rateLimit };
+  }
+
+  const language = languageCode(query);
+  if (isCityCodeCacheEnabled()) {
+    const cached = await readCityCodeCache(query, language);
+    if (cached) {
+      return cached;
+    }
+  }
+
   const apiKey = readApiKey();
   if (!apiKey) {
     return { ok: false, code: "missing_key", message: messages.missingKey };
   }
 
+  const monthlyLimit = await consumeMonthlyAirLabsRequest(airLabsMonthlyLimit());
+  if (monthlyLimit !== "allowed") {
+    return { ok: false, code: "rate_limit", message: messages.rateLimit };
+  }
+
   const url = new URL(suggestUrl);
   url.searchParams.set("q", query);
-  url.searchParams.set("lang", languageCode(query));
+  url.searchParams.set("lang", language);
   url.searchParams.set("api_key", apiKey);
 
   let response: Response;
@@ -123,7 +159,7 @@ export async function searchCityCodes(cityName: string): Promise<CityCodeSearchR
 
   const serviceError = readServiceError(body);
   if (serviceError) {
-    return serviceError;
+    return remember(serviceError);
   }
 
   if (!response.ok) {
@@ -137,14 +173,38 @@ export async function searchCityCodes(cityName: string): Promise<CityCodeSearchR
 
   const cities = uniqueCities(payload);
   if (cities.length === 0) {
-    return { ok: false, code: "not_found", message: messages.notFound };
+    return remember({ ok: false, code: "not_found", message: messages.notFound });
   }
 
   if (cities.length > 1) {
-    return { ok: false, code: "multiple", message: messages.multiple, cities };
+    return remember({ ok: false, code: "multiple", message: messages.multiple, cities });
   }
 
-  return { ok: true, city: cities[0] };
+  return remember({ ok: true, city: cities[0] });
+
+  async function remember(result: CityCodeSearchResult) {
+    const ttl = cacheTtl(result);
+    if (ttl !== null && isCityCodeCacheEnabled()) {
+      await writeCityCodeCache(query, language, result, ttl);
+    }
+    return result;
+  }
+}
+
+function cacheTtl(result: CityCodeSearchResult) {
+  if (result.ok) {
+    return cityCodeCacheTtlMs;
+  }
+
+  if (result.code === "multiple") {
+    return cityCodeCacheTtlMs;
+  }
+
+  if (result.code === "not_found") {
+    return missingCityCacheTtlMs;
+  }
+
+  return null;
 }
 
 function assertServerOnly() {

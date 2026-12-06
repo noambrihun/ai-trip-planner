@@ -1,7 +1,10 @@
 "use server";
 
 import { searchCityCodes, type CityCodeMatch } from "@/lib/flights/airlabs";
+import { tripSaveLimit, tripSaveWindowMs } from "@/lib/db/guard-settings";
+import { consumeRateLimit } from "@/lib/db/rate-limit";
 import { saveTrip } from "@/lib/db/trips";
+import { readClientRateLimitKey, readOwnerKey } from "@/lib/security/request-identity";
 import { tripFields, validateTripForm } from "@/lib/validators/trip-form";
 
 type TripFormValues = Record<(typeof tripFields)[number], string>;
@@ -15,6 +18,7 @@ export type SaveTripState = {
 const invalidMessage = "לא ניתן לשמור טיול עם פרטים לא תקינים.";
 const missingCodesMessage = "לא ניתן לשמור טיול לפני שנמצאו קודי הערים.";
 const databaseMessage = "שמירת הטיול נכשלה. נסו שוב מאוחר יותר.";
+const saveLimitMessage = "חרגנו ממגבלת השמירות. נסו שוב מאוחר יותר.";
 const savedMessage = "הטיול נשמר.";
 
 export async function saveTripDetails(
@@ -27,11 +31,30 @@ export async function saveTripDetails(
     return { ok: false, message: invalidMessage, values };
   }
 
+  const rateLimitKey = await readClientRateLimitKey();
+  const saveLimit = await consumeRateLimit(
+    "trip-save",
+    rateLimitKey,
+    tripSaveLimit,
+    tripSaveWindowMs,
+  );
+  if (saveLimit === "limited") {
+    return { ok: false, message: saveLimitMessage, values };
+  }
+  if (saveLimit === "unavailable") {
+    return { ok: false, message: databaseMessage, values };
+  }
+
   const [originCity, destinationCity] = await Promise.all([
-    resolveCity(result.data.origin, readOptionalValue(formData, "originCityCode")),
+    resolveCity(
+      result.data.origin,
+      readOptionalValue(formData, "originCityCode"),
+      rateLimitKey,
+    ),
     resolveCity(
       result.data.destination,
       readOptionalValue(formData, "destinationCityCode"),
+      rateLimitKey,
     ),
   ]);
 
@@ -47,11 +70,14 @@ export async function saveTripDetails(
     return { ok: false, message: missingCodesMessage, values };
   }
 
-  const saved = await saveTrip({
-    ...result.data,
-    originCityCode: originCity.city.cityCode,
-    destinationCityCode: destinationCity.city.cityCode,
-  });
+  const saved = await saveTrip(
+    {
+      ...result.data,
+      originCityCode: originCity.city.cityCode,
+      destinationCityCode: destinationCity.city.cityCode,
+    },
+    await readOwnerKey(),
+  );
 
   if (!saved.ok) {
     return {
@@ -85,8 +111,12 @@ type CityResolution =
   | { status: "unresolved" }
   | { status: "service"; message: string };
 
-async function resolveCity(cityName: string, selectedCode: string): Promise<CityResolution> {
-  const result = await searchCityCodes(cityName);
+async function resolveCity(
+  cityName: string,
+  selectedCode: string,
+  rateLimitKey: string,
+): Promise<CityResolution> {
+  const result = await searchCityCodes(cityName, { rateLimitKey });
   if (result.ok) {
     return { status: "resolved", city: result.city };
   }

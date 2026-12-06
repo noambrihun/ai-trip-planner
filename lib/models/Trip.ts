@@ -11,6 +11,7 @@ export type TripData = {
   returnDate: Date;
   travelers: number;
   budget: number;
+  dedupeKey?: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -42,9 +43,12 @@ const tripSchema = new mongoose.Schema<TripData>(
       validate: Number.isInteger,
     },
     budget: { type: Number, required: true, min: 1 },
+    dedupeKey: { type: String },
   },
   { timestamps: true },
 );
+
+tripSchema.index({ dedupeKey: 1 }, { unique: true, sparse: true });
 
 function assertServerOnly() {
   if (typeof window !== "undefined") {

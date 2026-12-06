@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { saveTripDetails, type SaveTripState } from "../app/actions/save-trip.ts";
 import { connectDB } from "../lib/db/mongodb.ts";
+import { consumeRateLimit } from "../lib/db/rate-limit.ts";
 import { deleteTripById, getTripById, saveTrip, type NewTrip } from "../lib/db/trips.ts";
 import { searchCityCodes } from "../lib/flights/airlabs.ts";
 import { Trip } from "../lib/models/Trip.ts";
@@ -44,7 +45,7 @@ function sameDay(date: Date, isoDate: string) {
   );
 }
 
-let createdId: string | null = null;
+const createdIds: string[] = [];
 
 try {
   await connectDB();
@@ -65,16 +66,19 @@ try {
     Trip.create = (async () => {
       throw new Error("mongodb+srv://user:secret@cluster.example.net/test");
     }) as typeof Trip.create;
-    databaseFailure = await saveTrip({
-      destination: fixture.destination,
-      origin: fixture.origin,
-      originCityCode: "TLV",
-      destinationCityCode: "ATH",
-      departureDate: new Date(2026, 11, 20),
-      returnDate: new Date(2026, 11, 24),
-      travelers: Number(fixture.travelers),
-      budget: Number(fixture.budget),
-    } satisfies NewTrip);
+    databaseFailure = await saveTrip(
+      {
+        destination: fixture.destination,
+        origin: fixture.origin,
+        originCityCode: "TLV",
+        destinationCityCode: "ATH",
+        departureDate: new Date(2026, 11, 20),
+        returnDate: new Date(2026, 11, 24),
+        travelers: Number(fixture.travelers),
+        budget: Number(fixture.budget),
+      } satisfies NewTrip,
+      "guest:test-db-failure",
+    );
   } finally {
     Trip.create = originalCreate as typeof Trip.create;
   }
@@ -92,16 +96,49 @@ try {
     throw new Error("לא התקבלו קודי ערים לבדיקה.");
   }
 
-  const created = await saveTrip({
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error("cached-search-should-not-use-network");
+  };
+  let cacheHit = false;
+  try {
+    const cached = await searchCityCodes(fixture.origin, {
+      rateLimitKey: `cache-${crypto.randomUUID()}`,
+    });
+    cacheHit = cached.ok && cached.city.cityCode === originCity.city.cityCode;
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  const rateKey = `test-rate-${crypto.randomUUID()}`;
+  const firstLimit = await consumeRateLimit("city-search", rateKey, 2, 60_000);
+  const secondLimit = await consumeRateLimit("city-search", rateKey, 2, 60_000);
+  const thirdLimit = await consumeRateLimit("city-search", rateKey, 2, 60_000);
+  const rateLimited =
+    firstLimit === "allowed" && secondLimit === "allowed" && thirdLimit === "limited";
+
+  const ownerKey = `guest:test-${crypto.randomUUID()}`;
+  const payload = {
     ...validated.data,
     originCityCode: originCity.city.cityCode,
     destinationCityCode: destinationCity.city.cityCode,
-  });
-  if (!created.ok) {
+  };
+  const [firstSave, secondSave] = await Promise.all([
+    saveTrip(payload, ownerKey),
+    saveTrip(payload, ownerKey),
+  ]);
+  const repeated = await saveTrip(payload, ownerKey);
+  for (const result of [firstSave, secondSave, repeated]) {
+    if (result.ok && !createdIds.includes(result.id)) {
+      createdIds.push(result.id);
+    }
+  }
+  if (!firstSave.ok || !secondSave.ok || !repeated.ok) {
     throw new Error("שמירת טיול הבדיקה נכשלה.");
   }
+  const duplicatesBlocked = firstSave.id === secondSave.id && repeated.id === firstSave.id;
 
-  createdId = created.id;
+  const createdId = firstSave.id;
   const stored = await getTripById(createdId);
   const trip = stored.ok ? stored.trip : null;
   const retrieved =
@@ -124,9 +161,16 @@ try {
       databaseFailureHandled: databaseFailure.ok === false && databaseFailure.code === "database",
       saved: true,
       retrieved,
+      cacheHit,
+      rateLimited,
+      duplicatesBlocked,
       leaked: false,
     }),
   );
+
+  if (!cacheHit || !rateLimited || !duplicatesBlocked) {
+    process.exitCode = 1;
+  }
 
   if (!retrieved) {
     process.exitCode = 1;
@@ -136,11 +180,15 @@ try {
   process.exitCode = 1;
 } finally {
   try {
-    if (createdId) {
-      const removed = await deleteTripById(createdId);
-      const after = await getTripById(createdId);
-      console.log(JSON.stringify({ removed, gone: after.ok && after.trip === null }));
-      if (!removed || !after.ok || after.trip !== null) {
+    const removedIds: boolean[] = [];
+    for (const id of createdIds) {
+      const removed = await deleteTripById(id);
+      const after = await getTripById(id);
+      removedIds.push(removed && after.ok && after.trip === null);
+    }
+    if (createdIds.length > 0) {
+      console.log(JSON.stringify({ removed: removedIds.every(Boolean), gone: removedIds.every(Boolean) }));
+      if (!removedIds.every(Boolean)) {
         process.exitCode = 1;
       }
     }
