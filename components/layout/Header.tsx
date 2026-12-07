@@ -60,7 +60,10 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="hidden lg:block">
+        <div className="hidden items-center gap-2 lg:flex">
+          <Button href="/register" variant="secondary">
+            הרשמה
+          </Button>
           <Button href={sampleHref}>מסלול לדוגמה</Button>
         </div>
 
@@ -93,6 +96,9 @@ export function Header() {
                 {item.label}
               </a>
             ))}
+            <Button href="/register" variant="secondary" className="mt-3" onClick={close}>
+              הרשמה
+            </Button>
             <Button href={sampleHref} className="mt-3" onClick={close}>
               מסלול לדוגמה
             </Button>
