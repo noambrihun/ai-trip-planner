@@ -4,7 +4,11 @@ import { searchCityCodes, type CityCodeMatch } from "@/lib/flights/airlabs";
 import { tripSaveLimit, tripSaveWindowMs } from "@/lib/db/guard-settings";
 import { consumeRateLimit } from "@/lib/db/rate-limit";
 import { saveTrip } from "@/lib/db/trips";
-import { readClientRateLimitKey, readOwnerKey } from "@/lib/security/request-identity";
+import {
+  readAuthenticatedUserId,
+  readClientRateLimitKey,
+  readOwnerKey,
+} from "@/lib/security/request-identity";
 import { tripFields, validateTripForm } from "@/lib/validators/trip-form";
 
 type TripFormValues = Record<(typeof tripFields)[number], string>;
@@ -70,13 +74,15 @@ export async function saveTripDetails(
     return { ok: false, message: missingCodesMessage, values };
   }
 
+  const userId = await readAuthenticatedUserId();
   const saved = await saveTrip(
     {
       ...result.data,
       originCityCode: originCity.city.cityCode,
       destinationCityCode: destinationCity.city.cityCode,
     },
-    await readOwnerKey(),
+    userId ? `user:${userId}` : await readOwnerKey(),
+    userId,
   );
 
   if (!saved.ok) {

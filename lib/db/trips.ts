@@ -15,6 +15,16 @@ export type StoredTrip = TripData & {
   id: string;
 };
 
+export type TripCard = {
+  id: string;
+  destination: string;
+  origin: string;
+  departureDate: Date;
+  returnDate: Date;
+  travelers: number;
+  budget: number;
+};
+
 export type SaveTripResult =
   | { ok: true; id: string }
   | { ok: false; code: "invalid" | "database" };
@@ -22,6 +32,10 @@ export type SaveTripResult =
 export type GetTripResult =
   | { ok: true; trip: StoredTrip | null }
   | { ok: false; code: "database" };
+
+export type ListTripsResult =
+  | { ok: true; trips: TripCard[] }
+  | { ok: false; code: "invalid" | "database" };
 
 function assertServerOnly() {
   if (typeof window !== "undefined") {
@@ -35,16 +49,26 @@ function isCityCode(value: string) {
 
 let tripIndexesReady: Promise<void> | null = null;
 
-export async function saveTrip(trip: NewTrip, ownerKey: string): Promise<SaveTripResult> {
+export async function saveTrip(
+  trip: NewTrip,
+  ownerKey: string,
+  userId?: string | null,
+): Promise<SaveTripResult> {
   assertServerOnly();
   if (!isCityCode(trip.originCityCode) || !isCityCode(trip.destinationCityCode)) {
     return { ok: false, code: "invalid" };
   }
-  if (ownerKey.trim().length < 8) {
+
+  const owner = parseUserId(userId);
+  if (!owner.ok) {
+    return { ok: false, code: "invalid" };
+  }
+  const dedupeOwner = owner.value ? `user:${owner.value.toHexString()}` : ownerKey.trim();
+  if (dedupeOwner.length < 8) {
     return { ok: false, code: "invalid" };
   }
 
-  const dedupeKey = buildDedupeKey(trip, ownerKey.trim());
+  const dedupeKey = buildDedupeKey(trip, dedupeOwner);
 
   try {
     await connectDB();
@@ -59,6 +83,7 @@ export async function saveTrip(trip: NewTrip, ownerKey: string): Promise<SaveTri
       travelers: trip.travelers,
       budget: trip.budget,
       dedupeKey,
+      ...(owner.value ? { userId: owner.value } : {}),
     });
     return { ok: true, id: created.id };
   } catch (error) {
@@ -68,7 +93,7 @@ export async function saveTrip(trip: NewTrip, ownerKey: string): Promise<SaveTri
 
     try {
       const existing = await Trip.findOne({ dedupeKey });
-      if (!existing) {
+      if (!existing || !sameOwner(existing.userId, owner.value)) {
         return { ok: false, code: "database" };
       }
       return { ok: true, id: existing.id };
@@ -78,9 +103,109 @@ export async function saveTrip(trip: NewTrip, ownerKey: string): Promise<SaveTri
   }
 }
 
+export async function listTripsByUserId(userId: string): Promise<ListTripsResult> {
+  assertServerOnly();
+  const owner = parseUserId(userId);
+  if (!owner.ok || !owner.value) {
+    return { ok: false, code: "invalid" };
+  }
+
+  try {
+    await connectDB();
+    const documents = await Trip.find({ userId: owner.value }).sort({ createdAt: -1, _id: -1 });
+    return {
+      ok: true,
+      trips: documents.map((document) => ({
+        id: document.id,
+        destination: document.destination,
+        origin: document.origin,
+        departureDate: document.departureDate,
+        returnDate: document.returnDate,
+        travelers: document.travelers,
+        budget: document.budget,
+      })),
+    };
+  } catch {
+    return { ok: false, code: "database" };
+  }
+}
+
+export async function getTripForUser(id: string, userId: string): Promise<GetTripResult> {
+  assertServerOnly();
+  const owner = parseUserId(userId);
+  if (!owner.ok || !owner.value || !mongoose.Types.ObjectId.isValid(id) || !isObjectIdHex(id)) {
+    return { ok: true, trip: null };
+  }
+
+  try {
+    await connectDB();
+    const document = await Trip.findOne({ _id: id, userId: owner.value });
+    if (!document) {
+      return { ok: true, trip: null };
+    }
+    return { ok: true, trip: toStoredTrip(document) };
+  } catch {
+    return { ok: false, code: "database" };
+  }
+}
+
 function ensureTripIndexes() {
   tripIndexesReady ??= Trip.createIndexes().then(() => undefined);
   return tripIndexesReady;
+}
+
+const objectIdPattern = /^[a-fA-F0-9]{24}$/;
+
+function isObjectIdHex(value: string) {
+  return objectIdPattern.test(value);
+}
+
+function parseUserId(userId: string | null | undefined) {
+  if (userId == null || userId.trim() === "") {
+    return { ok: true as const, value: null };
+  }
+  const trimmed = userId.trim();
+  if (!isObjectIdHex(trimmed)) {
+    return { ok: false as const };
+  }
+  return { ok: true as const, value: new mongoose.Types.ObjectId(trimmed) };
+}
+
+function sameOwner(
+  stored: mongoose.Types.ObjectId | undefined,
+  expected: mongoose.Types.ObjectId | null,
+) {
+  const storedId = stored ? stored.toHexString() : null;
+  const expectedId = expected ? expected.toHexString() : null;
+  return storedId === expectedId;
+}
+
+function toStoredTrip(document: {
+  id: string;
+  destination: string;
+  origin: string;
+  originCityCode: string;
+  destinationCityCode: string;
+  departureDate: Date;
+  returnDate: Date;
+  travelers: number;
+  budget: number;
+  createdAt: Date;
+  updatedAt: Date;
+}): StoredTrip {
+  return {
+    id: document.id,
+    destination: document.destination,
+    origin: document.origin,
+    originCityCode: document.originCityCode,
+    destinationCityCode: document.destinationCityCode,
+    departureDate: document.departureDate,
+    returnDate: document.returnDate,
+    travelers: document.travelers,
+    budget: document.budget,
+    createdAt: document.createdAt,
+    updatedAt: document.updatedAt,
+  };
 }
 
 function buildDedupeKey(trip: NewTrip, ownerKey: string) {
@@ -142,22 +267,7 @@ export async function getTripById(id: string): Promise<GetTripResult> {
       return { ok: true, trip: null };
     }
 
-    return {
-      ok: true,
-      trip: {
-        id: document.id,
-        destination: document.destination,
-        origin: document.origin,
-        originCityCode: document.originCityCode,
-        destinationCityCode: document.destinationCityCode,
-        departureDate: document.departureDate,
-        returnDate: document.returnDate,
-        travelers: document.travelers,
-        budget: document.budget,
-        createdAt: document.createdAt,
-        updatedAt: document.updatedAt,
-      },
-    };
+    return { ok: true, trip: toStoredTrip(document) };
   } catch {
     return { ok: false, code: "database" };
   }

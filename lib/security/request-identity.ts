@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readCurrentUser } from "@/lib/auth/current-user";
 
 const requesterCookieName = "trip_requester";
 const requesterIdPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -51,8 +52,13 @@ export async function readOwnerKey() {
   return `guest:${guestId}`;
 }
 
-async function readAuthenticatedUserId(): Promise<string | null> {
-  return null;
+export async function readAuthenticatedUserId(): Promise<string | null> {
+  try {
+    const user = await readCurrentUser();
+    return user?.userId ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function readOrCreateGuestId() {

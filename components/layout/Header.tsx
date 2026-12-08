@@ -117,8 +117,26 @@ function AccountMenu({
 }) {
   if (viewer) {
     return (
-      <div className={stacked ? "mt-3 grid gap-3" : "flex items-center gap-2"}>
-        <span className="max-w-32 truncate text-sm font-medium text-navy" title={viewer.username}>
+      <div className={stacked ? "mt-3 grid gap-3" : "flex items-center gap-3"}>
+        <Link
+          href="/my-trips"
+          onClick={onNavigate}
+          className={
+            stacked
+              ? "block rounded-xl px-3 py-3 text-base font-medium text-navy hover:bg-mist"
+              : "text-sm font-medium text-muted transition-colors hover:text-navy"
+          }
+        >
+          הטיולים שלי
+        </Link>
+        <span
+          className={
+            stacked
+              ? "truncate px-3 text-sm font-medium text-navy"
+              : "max-w-32 truncate text-sm font-medium text-navy"
+          }
+          title={viewer.username}
+        >
           {viewer.username}
         </span>
         <form action={logout}>
