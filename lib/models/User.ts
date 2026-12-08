@@ -5,6 +5,7 @@ export type UserData = {
   email: string;
   passwordHash: string;
   passwordSalt: string;
+  emailVerifiedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -15,6 +16,7 @@ const userSchema = new mongoose.Schema<UserData>(
     email: { type: String, required: true, trim: true, lowercase: true },
     passwordHash: { type: String, required: true, select: false },
     passwordSalt: { type: String, required: true, select: false },
+    emailVerifiedAt: { type: Date },
   },
   { timestamps: true },
 );
@@ -30,7 +32,9 @@ function assertServerOnly() {
 function userModel() {
   assertServerOnly();
   const existing = mongoose.models.User as Model<UserData> | undefined;
-  if (existing) {
+  if (existing && !existing.schema.path("emailVerifiedAt")) {
+    mongoose.deleteModel("User");
+  } else if (existing) {
     return existing;
   }
 

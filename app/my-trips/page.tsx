@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Container } from "@/components/layout/Container";
+import { VerifyEmailNotice } from "@/components/auth/VerifyEmailForms";
 import { TripCards } from "@/components/trips/TripCards";
 import { Card } from "@/components/ui/Card";
 import { readCurrentUser } from "@/lib/auth/current-user";
@@ -45,7 +46,12 @@ async function MyTripsContent() {
     );
   }
 
-  return <TripCards trips={result.trips} />;
+  return (
+    <>
+      {viewer.emailVerified ? null : <VerifyEmailNotice />}
+      <TripCards trips={result.trips} />
+    </>
+  );
 }
 
 function TripListFallback() {

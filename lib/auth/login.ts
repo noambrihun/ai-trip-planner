@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { consumeRateLimit } from "@/lib/db/rate-limit";
+import { consumeRateLimit, releaseRateLimit } from "@/lib/db/rate-limit";
 import { createSession } from "@/lib/db/sessions";
 import { User } from "@/lib/models/User";
 import { verifyPassword } from "@/lib/security/password";
@@ -66,6 +66,7 @@ export async function loginUser(input: {
     }
 
     const session = await createSession(user.id);
+    await releaseRateLimit("login-email", emailKey);
     return { ok: true, sessionId: session.id, token: session.token, username: user.username };
   } catch {
     return { ok: false, code: "unavailable" };

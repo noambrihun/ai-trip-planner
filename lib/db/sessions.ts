@@ -9,6 +9,7 @@ const sessionTtlMs = 14 * 24 * 60 * 60 * 1000;
 export type CurrentViewer = {
   userId: string;
   username: string;
+  emailVerified: boolean;
 };
 
 let sessionIndexesReady: Promise<void> | null = null;
@@ -52,12 +53,16 @@ export async function readSessionByToken(token: string): Promise<CurrentViewer |
       return null;
     }
 
-    const user = await User.findById(session.userId).select("username");
+    const user = await User.findById(session.userId).select("username emailVerifiedAt");
     if (!user) {
       return null;
     }
 
-    return { userId: user.id, username: user.username };
+    return {
+      userId: user.id,
+      username: user.username,
+      emailVerified: user.emailVerifiedAt instanceof Date,
+    };
   } catch {
     return null;
   }
@@ -76,6 +81,23 @@ export async function revokeSessionByToken(token: string) {
   } catch {
     return false;
   }
+}
+
+export async function deleteSessionsForUser(
+  userId: string,
+  dbSession?: mongoose.ClientSession,
+) {
+  assertServerOnly();
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    return 0;
+  }
+
+  const query = Session.deleteMany({ userId });
+  if (dbSession) {
+    query.session(dbSession);
+  }
+  const deleted = await query;
+  return deleted.deletedCount ?? 0;
 }
 
 export async function deleteSessionById(id: string) {

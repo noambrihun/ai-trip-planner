@@ -21,6 +21,11 @@ export default function LoginPage() {
             </p>
             <LoginForm />
             <p className="mt-6 text-sm text-muted">
+              <Link href="/forgot-password" className="font-medium text-navy">
+                שכחתי סיסמה
+              </Link>
+            </p>
+            <p className="mt-3 text-sm text-muted">
               אין עדיין חשבון?{" "}
               <Link href="/register" className="font-medium text-navy">
                 הרשמה

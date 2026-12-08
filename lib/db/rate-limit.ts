@@ -81,6 +81,19 @@ function currentMonthKey() {
   return `${now.getUTCFullYear()}-${month}`;
 }
 
+export async function releaseRateLimit(action: string, key: string) {
+  assertServerOnly();
+  try {
+    await connectDB();
+    await RateLimitBucketModel.findOneAndUpdate(
+      { action, key, count: { $gt: 0 } },
+      { $inc: { count: -1 } },
+    );
+  } catch {
+    return;
+  }
+}
+
 export async function consumeRateLimit(
   action: string,
   key: string,

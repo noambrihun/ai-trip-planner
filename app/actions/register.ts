@@ -1,6 +1,8 @@
 "use server";
 
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { registrationAccountState } from "@/lib/auth/registration-result";
+import { requestVerificationEmail } from "@/lib/auth/verify-email";
 import { createUser } from "@/lib/db/users";
 import { consumeRateLimit } from "@/lib/db/rate-limit";
 import { readClientRateLimitKey } from "@/lib/security/request-identity";
@@ -19,11 +21,8 @@ export type RegisterState = {
   values: { username: string; email: string };
 };
 
-const invalidMessage = "לא ניתן להשלים את ההרשמה עם הפרטים שהוזנו.";
-const duplicateMessage = "כבר קיים חשבון עם האימייל הזה.";
 const limitMessage = "חרגנו ממגבלת ההרשמות. נסו שוב מאוחר יותר.";
 const databaseMessage = "ההרשמה נכשלה. נסו שוב מאוחר יותר.";
-const successMessage = "ההרשמה הושלמה.";
 
 export async function registerAccount(
   _previous: RegisterState,
@@ -35,9 +34,10 @@ export async function registerAccount(
     email: readField(formData, "email"),
   };
   const password = readField(formData, "password");
+  const rateLimitKey = await readClientRateLimitKey();
   const limit = await consumeRateLimit(
     "register",
-    await readClientRateLimitKey(),
+    rateLimitKey,
     registrationLimit,
     registrationWindowMs,
   );
@@ -49,22 +49,20 @@ export async function registerAccount(
   }
 
   const created = await createUser({ ...values, password });
-  if (!created.ok && created.code === "invalid") {
-    return {
-      ok: false,
-      message: invalidMessage,
-      fieldErrors: created.fieldErrors,
-      values,
-    };
+  const account = registrationAccountState(created);
+  if (created.ok) {
+    await scheduleVerificationEmail(values.email, rateLimitKey);
   }
-  if (!created.ok && created.code === "duplicate") {
-    return { ok: false, message: duplicateMessage, fieldErrors: {}, values };
-  }
-  if (!created.ok) {
-    return { ok: false, message: databaseMessage, fieldErrors: {}, values };
-  }
+  return { ...account, values };
+}
 
-  return { ok: true, message: successMessage, fieldErrors: {}, values };
+async function scheduleVerificationEmail(email: string, ipKey: string) {
+  const task = () => requestVerificationEmail({ email, ipKey }).then(() => undefined);
+  try {
+    after(task);
+  } catch {
+    await task().catch(() => undefined);
+  }
 }
 
 function readField(formData: FormData, name: RegistrationField) {
