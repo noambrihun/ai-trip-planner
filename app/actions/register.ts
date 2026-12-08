@@ -1,5 +1,6 @@
 "use server";
 
+import { connection } from "next/server";
 import { createUser } from "@/lib/db/users";
 import { consumeRateLimit } from "@/lib/db/rate-limit";
 import { readClientRateLimitKey } from "@/lib/security/request-identity";
@@ -28,6 +29,7 @@ export async function registerAccount(
   _previous: RegisterState,
   formData: FormData,
 ): Promise<RegisterState> {
+  await connection();
   const values = {
     username: readField(formData, "username"),
     email: readField(formData, "email"),

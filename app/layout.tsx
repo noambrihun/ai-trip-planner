@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Heebo } from "next/font/google";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
+import { HeaderAuth } from "@/components/layout/HeaderAuth";
 import { site } from "@/components/layout/site";
 import "./globals.css";
 
@@ -38,7 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#content" className="skip-link">
           דלגו לתוכן
         </a>
-        <Header />
+        <Suspense fallback={<Header viewer={null} />}>
+          <HeaderAuth />
+        </Suspense>
         <main id="content" className="flex-1">
           {children}
         </main>

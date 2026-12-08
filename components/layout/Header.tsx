@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Container } from "@/components/layout/Container";
 import { mainNav, sampleHref, site } from "@/components/layout/site";
+import { logout } from "@/app/actions/logout";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/ui/LogoMark";
 
-export function Header() {
+export function Header({ viewer }: { viewer: { username: string } | null }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -61,9 +62,7 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Button href="/register" variant="secondary">
-            הרשמה
-          </Button>
+          <AccountMenu viewer={viewer} />
           <Button href={sampleHref}>מסלול לדוגמה</Button>
         </div>
 
@@ -96,9 +95,7 @@ export function Header() {
                 {item.label}
               </a>
             ))}
-            <Button href="/register" variant="secondary" className="mt-3" onClick={close}>
-              הרשמה
-            </Button>
+            <AccountMenu viewer={viewer} stacked onNavigate={close} />
             <Button href={sampleHref} className="mt-3" onClick={close}>
               מסלול לדוגמה
             </Button>
@@ -106,6 +103,42 @@ export function Header() {
         </nav>
       ) : null}
     </header>
+  );
+}
+
+function AccountMenu({
+  viewer,
+  stacked = false,
+  onNavigate,
+}: {
+  viewer: { username: string } | null;
+  stacked?: boolean;
+  onNavigate?: () => void;
+}) {
+  if (viewer) {
+    return (
+      <div className={stacked ? "mt-3 grid gap-3" : "flex items-center gap-2"}>
+        <span className="max-w-32 truncate text-sm font-medium text-navy" title={viewer.username}>
+          {viewer.username}
+        </span>
+        <form action={logout}>
+          <Button type="submit" variant="secondary" className={stacked ? "w-full" : undefined} onClick={onNavigate}>
+            התנתקות
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className={stacked ? "mt-3 grid gap-3" : "flex items-center gap-2"}>
+      <Button href="/login" variant="secondary" className={stacked ? "w-full" : undefined} onClick={onNavigate}>
+        התחברות
+      </Button>
+      <Button href="/register" variant="secondary" className={stacked ? "w-full" : undefined} onClick={onNavigate}>
+        הרשמה
+      </Button>
+    </div>
   );
 }
 
