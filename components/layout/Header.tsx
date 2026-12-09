@@ -140,7 +140,7 @@ function AccountMenu({
           {viewer.username}
         </span>
         <form action={logout}>
-          <Button type="submit" variant="secondary" className={stacked ? "w-full" : undefined} onClick={onNavigate}>
+          <Button type="submit" variant="secondary" className={stacked ? "w-full" : undefined}>
             התנתקות
           </Button>
         </form>
