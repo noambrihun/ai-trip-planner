@@ -17,6 +17,11 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { tripFields, type TripFieldName } from "@/lib/validators/trip-form";
 
+type InterestChoice = {
+  id: string;
+  label: string;
+};
+
 const emptyValues: TripFormValues = {
   destination: "",
   origin: "",
@@ -47,7 +52,13 @@ const initialSaveState: SaveTripState = {
 const fieldClassName =
   "h-11 w-full rounded-xl bg-mist px-3 text-navy ring-1 ring-line";
 
-export function TripForm() {
+export function TripForm({
+  interests,
+  maxItineraryDays,
+}: {
+  interests: readonly InterestChoice[];
+  maxItineraryDays: number | null;
+}) {
   const [state, action, pending] = useActionState(
     submitTripDetails,
     initialState,
@@ -59,6 +70,7 @@ export function TripForm() {
   const [values, setValues] = useState(state.values);
   const [originCityCode, setOriginCityCode] = useState("");
   const [destinationCityCode, setDestinationCityCode] = useState("");
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
 
   useEffect(() => {
     setValues(state.values);
@@ -75,6 +87,12 @@ export function TripForm() {
       setDestinationCityCode("");
     }
   }, [state.destinationChoices, destinationCityCode]);
+
+  function toggleInterest(id: string) {
+    setSelectedInterests((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  }
 
   function updateValue(field: TripFieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -256,6 +274,12 @@ export function TripForm() {
                 className={fieldClassName}
               />
             </Field>
+            <InterestPicker
+              interests={interests}
+              selected={selectedInterests}
+              maxItineraryDays={maxItineraryDays}
+              onToggle={toggleInterest}
+            />
             <div>
               <Button type="submit" disabled={pending} aria-busy={pending}>
                 {pending ? <SearchSpinner /> : null}
@@ -307,6 +331,51 @@ export function TripForm() {
         </Card>
       </Container>
     </section>
+  );
+}
+
+function InterestPicker({
+  interests,
+  selected,
+  maxItineraryDays,
+  onToggle,
+}: {
+  interests: readonly InterestChoice[];
+  selected: readonly string[];
+  maxItineraryDays: number | null;
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <fieldset aria-describedby="interests-note">
+      <legend className="text-sm font-medium text-navy">תחומי עניין</legend>
+      <p id="interests-note" className="mt-2 text-sm leading-6 text-muted">
+        {maxItineraryDays
+          ? `אפשר לבחור את כל התחומים. מסלול יכול להימשך עד ${maxItineraryDays} ימים.`
+          : "אפשר לבחור את כל התחומים."}
+      </p>
+      <div className="mt-3 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
+        {interests.map((interest) => {
+          const checked = selected.includes(interest.id);
+
+          return (
+            <label
+              key={interest.id}
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-mist px-3 py-2 ring-1 ring-line has-checked:bg-sky-soft has-checked:ring-sky-deep"
+            >
+              <input
+                type="checkbox"
+                name="interests"
+                value={interest.id}
+                checked={checked}
+                onChange={() => onToggle(interest.id)}
+                className="size-4 shrink-0 accent-navy"
+              />
+              <span className="text-sm font-medium leading-5 text-navy">{interest.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
