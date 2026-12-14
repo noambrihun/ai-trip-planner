@@ -12,6 +12,7 @@ const names = [
   "ITINERARY_MAX_OUTPUT_TOKENS",
   "ITINERARY_SEARCH_CONTENT_TOKENS",
   "ITINERARY_MONTHLY_BUDGET_USD",
+  "ITINERARY_REQUEST_TIMEOUT_MS",
 ];
 
 const previous = new Map(names.map((name) => [name, process.env[name]]));
@@ -95,6 +96,7 @@ try {
       defaults.settings.maxOutputTokens === 12000 &&
       defaults.settings.monthlyBudgetUsd === 5 &&
       defaults.settings.reservationUsd === 0.25 &&
+      defaults.settings.requestTimeoutMs === 120_000 &&
       defaults.settings.plan === "free",
     invalidRejected:
       !zeroDays.ok && !hugeDays.ok && !badModel.ok && !lowBudget.ok,

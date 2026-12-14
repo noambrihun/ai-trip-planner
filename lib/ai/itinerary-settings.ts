@@ -40,6 +40,7 @@ export type ItinerarySettings = {
   inputPerMillionUsd: number;
   outputPerMillionUsd: number;
   searchCallUsd: number;
+  requestTimeoutMs: number;
 };
 
 export type ItinerarySettingsResult =
@@ -96,6 +97,7 @@ export function readItinerarySettings(): ItinerarySettingsResult {
   const maxOutputTokens = readInteger("ITINERARY_MAX_OUTPUT_TOKENS", 12_000, 128_000);
   const searchContentTokens = readInteger("ITINERARY_SEARCH_CONTENT_TOKENS", 8_000, 50_000);
   const monthlyBudgetUsd = readBudget("ITINERARY_MONTHLY_BUDGET_USD", 5, 1_000);
+  const requestTimeoutMs = readInteger("ITINERARY_REQUEST_TIMEOUT_MS", 120_000, 180_000, 5_000);
 
   if (
     model === null ||
@@ -106,7 +108,8 @@ export function readItinerarySettings(): ItinerarySettingsResult {
     maxSearches === null ||
     maxOutputTokens === null ||
     searchContentTokens === null ||
-    monthlyBudgetUsd === null
+    monthlyBudgetUsd === null ||
+    requestTimeoutMs === null
   ) {
     return { ok: false, message: invalidItinerarySettingsMessage };
   }
@@ -144,6 +147,7 @@ export function readItinerarySettings(): ItinerarySettingsResult {
       inputPerMillionUsd: price.inputPerMillionUsd,
       outputPerMillionUsd: price.outputPerMillionUsd,
       searchCallUsd: price.searchCallUsd,
+      requestTimeoutMs,
     }),
   };
 }
@@ -171,7 +175,7 @@ function readModel(name: string, fallback: ItineraryModelId): ItineraryModelId |
   return isModelId(raw) ? raw : null;
 }
 
-function readInteger(name: string, fallback: number, max: number): number | null {
+function readInteger(name: string, fallback: number, max: number, min = 1): number | null {
   const raw = readEnvValue(name);
   if (raw === undefined) {
     return fallback;
@@ -182,7 +186,7 @@ function readInteger(name: string, fallback: number, max: number): number | null
   }
 
   const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value > max) {
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
     return null;
   }
 
