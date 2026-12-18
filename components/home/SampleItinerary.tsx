@@ -1,6 +1,7 @@
 import { Container } from "@/components/layout/Container";
 import { sampleDays } from "@/components/home/content";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 export function SampleItinerary() {
@@ -84,6 +85,14 @@ export function SampleItinerary() {
             </p>
           </div>
         </article>
+        <div className="mt-8">
+          <Button href="/itinerary-demo" variant="secondary">
+            תצוגת הדגמה המלאה
+          </Button>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
+            המסך הזמני מציג נתוני הדגמה בלבד, לא מחירים שנבדקו ולא מסלול שנוצר בבינה מלאכותית.
+          </p>
+        </div>
       </Container>
     </section>
   );
