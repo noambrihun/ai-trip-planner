@@ -11,7 +11,13 @@ const dateFormat = new Intl.DateTimeFormat("he-IL", {
 
 const numberFormat = new Intl.NumberFormat("he-IL", { maximumFractionDigits: 2 });
 
-export function TripCards({ trips }: { trips: TripCard[] }) {
+export function TripCards({
+  trips,
+  savedTripIds,
+}: {
+  trips: TripCard[];
+  savedTripIds: readonly string[];
+}) {
   if (trips.length === 0) {
     return (
       <Card className="mt-8">
@@ -62,6 +68,13 @@ export function TripCards({ trips }: { trips: TripCard[] }) {
                 </dd>
               </div>
             </dl>
+            {savedTripIds.includes(trip.id) ? (
+              <div className="mt-5">
+                <Button href={`/my-trips/${trip.id}`} variant="secondary">
+                  למסלול השמור
+                </Button>
+              </div>
+            ) : null}
           </Card>
         </li>
       ))}

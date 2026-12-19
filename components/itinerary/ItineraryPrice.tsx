@@ -1,16 +1,16 @@
 import type { ItineraryPrice as Price } from "@/lib/validators/itinerary-response";
 
-export function ItineraryPrice({ price }: { price: Price }) {
+export function ItineraryPrice({ price, demo }: { price: Price; demo: boolean }) {
   if (price.availability === "unknown") {
     return <p className="text-sm font-medium text-muted">מחיר לא ידוע</p>;
   }
 
   const scope = price.scope === "person" ? "לנוסע" : "לכל הקבוצה";
   const kind = price.availability === "free"
-    ? "פעילות בחינם לדוגמה"
+    ? demo ? "פעילות בחינם לדוגמה" : "פעילות בחינם"
     : price.kind === "found"
-      ? "סכום עם מקור לדוגמה"
-      : "מחיר משוער לדוגמה";
+      ? demo ? "סכום עם מקור לדוגמה" : "מחיר שנמצא במקור"
+      : demo ? "מחיר משוער לדוגמה" : "מחיר משוער";
 
   return (
     <div className="text-sm">
@@ -30,7 +30,7 @@ export function ItineraryPrice({ price }: { price: Price }) {
           rel="noopener noreferrer"
           className="mt-2 inline-flex text-sm font-medium text-sky-deep underline-offset-4 hover:underline"
         >
-          מקור לדוגמה
+          {demo ? "מקור לדוגמה" : "למקור"}
         </a>
       ) : null}
     </div>

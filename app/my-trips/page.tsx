@@ -7,6 +7,7 @@ import { VerifyEmailNotice } from "@/components/auth/VerifyEmailForms";
 import { TripCards } from "@/components/trips/TripCards";
 import { Card } from "@/components/ui/Card";
 import { readCurrentUser } from "@/lib/auth/current-user";
+import { listSavedItineraryTripIds } from "@/lib/db/itineraries";
 import { listTripsByUserId } from "@/lib/db/trips";
 
 export const metadata: Metadata = {
@@ -38,7 +39,8 @@ async function MyTripsContent() {
   }
 
   const result = await listTripsByUserId(viewer.userId);
-  if (!result.ok) {
+  const savedTripIds = await listSavedItineraryTripIds(viewer.userId);
+  if (!result.ok || !savedTripIds) {
     return (
       <p role="alert" className="mt-8 text-sm font-medium text-red-600">
         לא הצלחנו לטעון את הטיולים. נסו שוב מאוחר יותר.
@@ -49,7 +51,7 @@ async function MyTripsContent() {
   return (
     <>
       {viewer.emailVerified ? null : <VerifyEmailNotice />}
-      <TripCards trips={result.trips} />
+      <TripCards trips={result.trips} savedTripIds={savedTripIds} />
     </>
   );
 }

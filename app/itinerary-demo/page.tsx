@@ -24,7 +24,7 @@ export default function ItineraryDemoPage({
           זהו מסך הדגמה זמני עד לחיבור יצירת המסלול. הנתונים כאן לא נבדקו מול אתרים אמיתיים ולא הגיעו מבינה מלאכותית.
         </p>
         <div className="mt-8">
-          <Suspense fallback={<ItineraryView status="loading" />}>
+          <Suspense fallback={<ItineraryView status="loading" demo />}>
             <DemoContent searchParams={searchParams} />
           </Suspense>
         </div>
@@ -42,17 +42,17 @@ async function DemoContent({
   const view = Array.isArray(params.view) ? params.view[0] : params.view;
 
   if (view === "loading") {
-    return <ItineraryView status="loading" />;
+    return <ItineraryView status="loading" demo />;
   }
 
   if (view === "error") {
-    return <ItineraryView status="error" message={demoErrorMessage} />;
+    return <ItineraryView status="error" message={demoErrorMessage} demo />;
   }
 
   const result = readDemoItinerary();
   if (!result.ok) {
-    return <ItineraryView status="error" message={result.message} />;
+    return <ItineraryView status="error" message={result.message} demo />;
   }
 
-  return <ItineraryView status="ready" header={demoTrip} itinerary={result.itinerary} />;
+  return <ItineraryView status="ready" header={demoTrip} itinerary={result.itinerary} demo />;
 }

@@ -40,9 +40,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#content" className="skip-link">
           דלגו לתוכן
         </a>
-        <Suspense fallback={<Header viewer={null} />}>
-          <HeaderAuth />
-        </Suspense>
+        <Header
+          account={
+            <Suspense fallback={<span className="inline-block h-11 w-44" aria-hidden="true" />}>
+              <HeaderAuth />
+            </Suspense>
+          }
+          mobileAccount={
+            <Suspense fallback={null}>
+              <HeaderAuth stacked />
+            </Suspense>
+          }
+        />
         <main id="content" className="flex-1">
           {children}
         </main>

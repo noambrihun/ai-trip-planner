@@ -1,14 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Container } from "@/components/layout/Container";
 import { mainNav, sampleHref, site } from "@/components/layout/site";
 import { logout } from "@/app/actions/logout";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/ui/LogoMark";
 
-export function Header({ viewer }: { viewer: { username: string } | null }) {
+export function Header({
+  account,
+  mobileAccount,
+}: {
+  account: ReactNode;
+  mobileAccount: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -62,7 +68,7 @@ export function Header({ viewer }: { viewer: { username: string } | null }) {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <AccountMenu viewer={viewer} />
+          {account}
           <Button href={sampleHref}>מסלול לדוגמה</Button>
         </div>
 
@@ -83,6 +89,11 @@ export function Header({ viewer }: { viewer: { username: string } | null }) {
           id="mobile-nav"
           aria-label="ניווט במובייל"
           className="border-t border-line bg-paper lg:hidden"
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("a")) {
+              close();
+            }
+          }}
         >
           <Container className="flex flex-col gap-1 py-4">
             {mainNav.map((item) => (
@@ -95,7 +106,7 @@ export function Header({ viewer }: { viewer: { username: string } | null }) {
                 {item.label}
               </a>
             ))}
-            <AccountMenu viewer={viewer} stacked onNavigate={close} />
+            {mobileAccount}
             <Button href={sampleHref} className="mt-3" onClick={close}>
               מסלול לדוגמה
             </Button>
@@ -106,7 +117,7 @@ export function Header({ viewer }: { viewer: { username: string } | null }) {
   );
 }
 
-function AccountMenu({
+export function AccountMenu({
   viewer,
   stacked = false,
   onNavigate,

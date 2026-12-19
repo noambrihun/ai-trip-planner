@@ -17,11 +17,13 @@ export function ItineraryView({
   message,
   header,
   itinerary,
+  demo,
 }: {
   status: "loading" | "error" | "ready";
   message?: string;
   header?: ItineraryHeader;
   itinerary?: ValidatedItinerary;
+  demo: boolean;
 }) {
   if (status === "loading") {
     return (
@@ -49,9 +51,11 @@ export function ItineraryView({
               {" מתוך "}
               {header.origin}
             </p>
-            <h2 className="mt-1 text-2xl font-semibold text-navy">פרטי ההדגמה</h2>
+            <h2 className="mt-1 text-2xl font-semibold text-navy">
+              {demo ? "פרטי ההדגמה" : "פרטי הטיול"}
+            </h2>
           </div>
-          <Badge>נתוני הדגמה</Badge>
+          {demo ? <Badge>נתוני הדגמה</Badge> : null}
         </div>
         <dl className="mt-6 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
           <Fact label="יעד" value={header.destination} />
@@ -64,7 +68,7 @@ export function ItineraryView({
       <ol className="grid gap-4">
         {itinerary.days.map((day) => (
           <li key={day.date}>
-            <ItineraryDayCard day={day} />
+            <ItineraryDayCard day={day} demo={demo} />
           </li>
         ))}
       </ol>

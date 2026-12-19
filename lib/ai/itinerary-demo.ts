@@ -86,8 +86,12 @@ const demoResponse = {
   ],
 };
 
+export function demoItineraryJson() {
+  return JSON.stringify(demoResponse);
+}
+
 export function readDemoItinerary(): ItineraryResponseValidation {
-  return validateItineraryResponse(JSON.stringify(demoResponse), demoTrip, demoSources);
+  return validateItineraryResponse(demoItineraryJson(), demoTrip, demoSources);
 }
 
 function found(scope: "person" | "group", amount: number) {

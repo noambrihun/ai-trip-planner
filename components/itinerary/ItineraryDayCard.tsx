@@ -8,7 +8,7 @@ const parts = [
   { key: "evening", label: "ערב" },
 ] as const;
 
-export function ItineraryDayCard({ day }: { day: ItineraryDay }) {
+export function ItineraryDayCard({ day, demo }: { day: ItineraryDay; demo: boolean }) {
   return (
     <Card className="p-0">
       <div className="border-b border-line px-5 py-5 sm:px-6">
@@ -18,14 +18,14 @@ export function ItineraryDayCard({ day }: { day: ItineraryDay }) {
       </div>
       <div className="grid lg:grid-cols-3">
         {parts.map((part) => (
-          <PartBlock key={part.key} label={part.label} part={day[part.key]} />
+          <PartBlock key={part.key} label={part.label} part={day[part.key]} demo={demo} />
         ))}
       </div>
     </Card>
   );
 }
 
-function PartBlock({ label, part }: { label: string; part: ItineraryPart }) {
+function PartBlock({ label, part, demo }: { label: string; part: ItineraryPart; demo: boolean }) {
   return (
     <section className="border-b border-line p-5 last:border-b-0 sm:p-6 lg:border-b-0 lg:border-e lg:last:border-e-0">
       <h3 className="text-xs font-semibold text-sky-deep">{label}</h3>
@@ -45,7 +45,7 @@ function PartBlock({ label, part }: { label: string; part: ItineraryPart }) {
         </div>
       </dl>
       <div className="mt-4 border-t border-line pt-4">
-        <ItineraryPrice price={part.price} />
+        <ItineraryPrice price={part.price} demo={demo} />
       </div>
     </section>
   );
