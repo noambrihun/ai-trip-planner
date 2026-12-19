@@ -99,6 +99,7 @@ export async function requestItineraryModel(
           search_context_size: settings.settings.searchContextSize,
           external_web_access: true,
           user_location: {
+            type: "approximate",
             country: "IL",
             timezone: "Asia/Jerusalem",
           },
@@ -108,11 +109,25 @@ export async function requestItineraryModel(
     });
 
     if (response.error || response.status !== "completed") {
+      logSafeOpenAiFailure({
+        stage: "incomplete",
+        httpStatus: null,
+        errorCode: response.error?.code ?? response.status ?? null,
+        requestId: response.id ?? null,
+        model: response.model ?? settings.settings.model,
+      });
       return { ok: false, code: "failed", message: failedMessage };
     }
 
     const outputText = response.output_text.trim();
     if (outputText.length === 0) {
+      logSafeOpenAiFailure({
+        stage: "empty_output",
+        httpStatus: 200,
+        errorCode: "empty_output",
+        requestId: response.id ?? null,
+        model: response.model ?? settings.settings.model,
+      });
       return { ok: false, code: "failed", message: failedMessage };
     }
 
@@ -129,6 +144,14 @@ export async function requestItineraryModel(
       model: response.model,
     };
   } catch (error) {
+    const details = readSafeOpenAiError(error);
+    logSafeOpenAiFailure({
+      stage: "exception",
+      httpStatus: details.httpStatus,
+      errorCode: details.errorCode,
+      requestId: details.requestId,
+      model: settings.settings.model,
+    });
     return mapRequestError(error);
   }
 }
@@ -145,6 +168,42 @@ function readApiKey() {
   }
 
   return trimmed;
+}
+
+function readSafeOpenAiError(error: unknown) {
+  if (error instanceof APIError) {
+    return {
+      name: error.name,
+      httpStatus: error.status ?? null,
+      errorCode: error.code ?? error.type ?? null,
+      requestId: error.requestID ?? null,
+      param: error.param ?? null,
+    };
+  }
+
+  return {
+    name: error instanceof Error ? error.name : "unknown",
+    httpStatus: null,
+    errorCode: null,
+    requestId: null,
+    param: null,
+  };
+}
+
+function logSafeOpenAiFailure(input: {
+  stage: string;
+  httpStatus: number | null;
+  errorCode: string | null;
+  requestId: string | null;
+  model: string;
+}) {
+  console.error("openai_itinerary_failed", {
+    stage: input.stage,
+    httpStatus: input.httpStatus,
+    errorCode: input.errorCode,
+    requestId: input.requestId,
+    model: input.model,
+  });
 }
 
 function mapRequestError(error: unknown): ItineraryModelResult {

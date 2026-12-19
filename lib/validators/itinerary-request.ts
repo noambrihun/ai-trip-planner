@@ -58,6 +58,50 @@ export type ItineraryRequestValidation =
   | { ok: true; data: ItineraryRequest }
   | { ok: false; message: string; errors: ItineraryRequestErrors };
 
+export function validateOwnedTripItineraryRequest(
+  trip: ValidTripForm,
+  interests: readonly string[],
+): ItineraryRequestValidation {
+  const settings = readItinerarySettings();
+  const parsedInterests = parseInterestValues(interests);
+
+  if (!settings.ok) {
+    return {
+      ok: false,
+      message: settings.message || invalidItinerarySettingsMessage,
+      errors: parsedInterests.ok ? {} : { interests: parsedInterests.errors },
+    };
+  }
+
+  if (!parsedInterests.ok) {
+    return {
+      ok: false,
+      message: invalidTripMessage,
+      errors: { interests: parsedInterests.errors },
+    };
+  }
+
+  const days = inclusiveDays(trip.departureDate, trip.returnDate);
+  if (days > settings.settings.maxDays) {
+    return {
+      ok: false,
+      message: invalidTripMessage,
+      errors: {
+        returnDate: [`מסלול יכול להימשך עד ${settings.settings.maxDays} ימים.`],
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      ...trip,
+      interests: parsedInterests.ids,
+      days,
+    },
+  };
+}
+
 export function validateItineraryRequest(formData: FormData): ItineraryRequestValidation {
   const settings = readItinerarySettings();
   const trip = validateTripForm(formData);
@@ -107,7 +151,13 @@ function parseInterests(formData: FormData):
   const values = formData
     .getAll("interests")
     .filter((value): value is string => typeof value === "string");
-  const parsed = interestListSchema.safeParse(values);
+  return parseInterestValues(values);
+}
+
+function parseInterestValues(values: readonly string[]):
+  | { ok: true; ids: ItineraryInterestId[] }
+  | { ok: false; errors: string[] } {
+  const parsed = interestListSchema.safeParse([...values]);
 
   if (!parsed.success) {
     return { ok: false, errors: uniqueMessages(parsed.error.issues.map((issue) => issue.message)) };

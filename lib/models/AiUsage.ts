@@ -33,8 +33,18 @@ export type AiUsageDayData = {
   updatedAt: Date;
 };
 
+export const activeAiUsageLockStatuses = [
+  "claiming",
+  "reserved",
+  "sent",
+  "settling",
+  "charging",
+  "releasing",
+] as const;
+
 export type AiUsageEventData = {
   requestId: string;
+  tripId?: string;
   userId: string;
   ipKey: string;
   day: string;
@@ -83,6 +93,7 @@ daySchema.index({ scope: 1, key: 1, day: 1 }, { unique: true });
 const eventSchema = new mongoose.Schema<AiUsageEventData>(
   {
     requestId: { type: String, required: true },
+    tripId: { type: String, trim: true },
     userId: { type: String, required: true },
     ipKey: { type: String, required: true },
     day: { type: String, required: true },
@@ -110,6 +121,16 @@ const eventSchema = new mongoose.Schema<AiUsageEventData>(
 
 eventSchema.index({ requestId: 1 }, { unique: true });
 eventSchema.index({ month: 1, status: 1, expiresAt: 1 });
+eventSchema.index(
+  { tripId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      tripId: { $type: "string" },
+      status: { $in: [...activeAiUsageLockStatuses] },
+    },
+  },
+);
 
 function assertServerOnly() {
   if (typeof window !== "undefined") {
@@ -120,7 +141,13 @@ function assertServerOnly() {
 function modelFor<T>(name: string, schema: mongoose.Schema<T>) {
   assertServerOnly();
   const existing = mongoose.models[name] as Model<T> | undefined;
-  return existing ?? mongoose.model<T>(name, schema);
+  if (existing && name === "AiUsageEvent" && !existing.schema.path("tripId")) {
+    mongoose.deleteModel(name);
+  } else if (existing) {
+    return existing;
+  }
+
+  return mongoose.model<T>(name, schema);
 }
 
 export const AiUsageMonth = modelFor("AiUsageMonth", monthSchema);

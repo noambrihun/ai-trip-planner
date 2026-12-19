@@ -68,13 +68,15 @@ export function TripCards({
                 </dd>
               </div>
             </dl>
-            {savedTripIds.includes(trip.id) ? (
-              <div className="mt-5">
+            <div className="mt-5">
+              {savedTripIds.includes(trip.id) ? (
                 <Button href={`/my-trips/${trip.id}`} variant="secondary">
                   למסלול השמור
                 </Button>
-              </div>
-            ) : null}
+              ) : (
+                <Button href={`/my-trips/${trip.id}`}>יצירת מסלול</Button>
+              )}
+            </div>
           </Card>
         </li>
       ))}

@@ -151,7 +151,11 @@ try {
     max_output_tokens?: number;
     max_tool_calls?: number;
     reasoning?: { effort?: string };
-    tools?: Array<{ type?: string; search_context_size?: string }>;
+    tools?: Array<{
+      type?: string;
+      search_context_size?: string;
+      user_location?: { type?: string; country?: string; timezone?: string };
+    }>;
     include?: string[];
   } | null;
 
@@ -217,6 +221,8 @@ try {
       requestBody.reasoning?.effort === "low" &&
       requestBody.tools?.[0]?.type === "web_search" &&
       requestBody.tools[0]?.search_context_size === "low" &&
+      requestBody.tools[0]?.user_location?.type === "approximate" &&
+      requestBody.tools[0]?.user_location?.country === "IL" &&
       requestBody.include?.[0] === "web_search_call.action.sources",
     errorsAreHebrew:
       !limited.ok &&

@@ -76,6 +76,7 @@ export async function reserveItineraryUsage(
     userId: string;
     ipKey: string;
     requestId: string;
+    tripId?: string;
   } & UsageClock,
 ): Promise<ReserveItineraryUsageResult> {
   assertServerOnly();
@@ -84,6 +85,9 @@ export async function reserveItineraryUsage(
     return settings;
   }
   if (!isUsageKey(input.userId) || !isUsageKey(input.ipKey) || !requestIdPattern.test(input.requestId)) {
+    return unavailable();
+  }
+  if (input.tripId !== undefined && !isUsageKey(input.tripId)) {
     return unavailable();
   }
 
@@ -99,6 +103,7 @@ export async function reserveItineraryUsage(
 
     const claimed = await claimRequest({
       requestId: input.requestId,
+      tripId: input.tripId,
       userId: input.userId,
       ipKey: input.ipKey,
       day,
@@ -394,6 +399,7 @@ function readUsageSettings(override?: ItinerarySettings) {
 
 async function claimRequest(input: {
   requestId: string;
+  tripId?: string;
   userId: string;
   ipKey: string;
   day: string;
@@ -404,6 +410,7 @@ async function claimRequest(input: {
   try {
     await AiUsageEvent.create({
       requestId: input.requestId,
+      ...(input.tripId ? { tripId: input.tripId } : {}),
       userId: input.userId,
       ipKey: input.ipKey,
       day: input.day,
@@ -426,6 +433,9 @@ async function claimRequest(input: {
   } catch (error) {
     if (!isDuplicateKeyError(error)) {
       return unavailable();
+    }
+    if (isTripLockDuplicate(error)) {
+      return limited("duplicate", duplicateRequestMessage);
     }
     return waitForExistingRequest(input.requestId);
   }
@@ -730,6 +740,30 @@ function ensureUsageIndexes() {
     AiUsageEvent.createIndexes(),
   ]).then(() => undefined);
   return usageIndexesReady;
+}
+
+function isTripLockDuplicate(error: unknown) {
+  const seen = new Set<unknown>();
+  const visit = (value: unknown, depth: number) => {
+    if (!value || typeof value !== "object" || depth > 3 || seen.has(value)) {
+      return;
+    }
+    seen.add(value);
+    visit((value as { cause?: unknown }).cause, depth + 1);
+  };
+  visit(error, 0);
+
+  for (const value of seen) {
+    if (!value || typeof value !== "object") {
+      continue;
+    }
+    const record = value as { keyPattern?: { tripId?: unknown }; keyValue?: { tripId?: unknown } };
+    if (record.keyPattern?.tripId || record.keyValue?.tripId) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function isDuplicateKeyError(error: unknown) {
