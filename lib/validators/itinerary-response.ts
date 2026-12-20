@@ -1,10 +1,10 @@
 import * as z from "zod";
 import type { ItinerarySource } from "@/lib/ai/openai-responses";
+import { listedCanonicalSourceUrl } from "@/lib/ai/source-url";
 import type { ItineraryRequest } from "@/lib/validators/itinerary-request";
 
 const invalidMessage = "תשובת המסלול אינה תקינה.";
 const dateMessage = "מספר הימים או התאריכים אינם תואמים לטיול.";
-const sourceMessage = "לא ניתן לאמת מחיר בלי מקור שהשירות החזיר.";
 const conversionMessage = "אין להמיר מטבע בלי שער אמין.";
 
 const conversionKeys = new Set([
@@ -240,8 +240,21 @@ function toPrice(
   }
 
   if (price.kind === "found") {
-    if (!price.sourceUrl || !isListedHttpsUrl(price.sourceUrl, sourceUrls)) {
-      return { ok: false, message: sourceMessage };
+    const listedSourceUrl = price.sourceUrl
+      ? listedCanonicalSourceUrl(price.sourceUrl, sourceUrls)
+      : null;
+    if (!listedSourceUrl) {
+      return {
+        ok: true,
+        price: {
+          availability: "unknown",
+          kind: "estimate",
+          scope: null,
+          amount: null,
+          currency: null,
+          sourceUrl: null,
+        },
+      };
     }
 
     return {
@@ -252,7 +265,7 @@ function toPrice(
         scope: price.scope,
         amount: price.amount,
         currency: price.currency,
-        sourceUrl: price.sourceUrl.trim(),
+        sourceUrl: listedSourceUrl,
       },
     };
   }
@@ -294,20 +307,6 @@ function hasAtMostTwoDecimals(value: number) {
 
 function isCurrency(value: string) {
   return /^[A-Z]{3}$/.test(value);
-}
-
-function isListedHttpsUrl(value: string, sourceUrls: Set<string>) {
-  const url = value.trim();
-  if (!sourceUrls.has(url)) {
-    return false;
-  }
-
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" && parsed.username.length === 0 && parsed.password.length === 0;
-  } catch {
-    return false;
-  }
 }
 
 function listDates(start: Date, count: number) {

@@ -8,6 +8,8 @@ import {
   invalidItinerarySettingsMessage,
   readItinerarySettings,
 } from "@/lib/ai/itinerary-settings";
+import { itineraryResponseFormat } from "@/lib/ai/itinerary-response-schema";
+import { canonicalPublicHttpsUrl } from "@/lib/ai/source-url";
 
 const apiKeyName = "OPENAI_API_KEY";
 const maxTextLength = 24_000;
@@ -106,28 +108,17 @@ export async function requestItineraryModel(
         },
       ],
       include: ["web_search_call.action.sources"],
+      text: {
+        format: itineraryResponseFormat,
+      },
     });
 
     if (response.error || response.status !== "completed") {
-      logSafeOpenAiFailure({
-        stage: "incomplete",
-        httpStatus: null,
-        errorCode: response.error?.code ?? response.status ?? null,
-        requestId: response.id ?? null,
-        model: response.model ?? settings.settings.model,
-      });
       return { ok: false, code: "failed", message: failedMessage };
     }
 
     const outputText = response.output_text.trim();
     if (outputText.length === 0) {
-      logSafeOpenAiFailure({
-        stage: "empty_output",
-        httpStatus: 200,
-        errorCode: "empty_output",
-        requestId: response.id ?? null,
-        model: response.model ?? settings.settings.model,
-      });
       return { ok: false, code: "failed", message: failedMessage };
     }
 
@@ -144,14 +135,6 @@ export async function requestItineraryModel(
       model: response.model,
     };
   } catch (error) {
-    const details = readSafeOpenAiError(error);
-    logSafeOpenAiFailure({
-      stage: "exception",
-      httpStatus: details.httpStatus,
-      errorCode: details.errorCode,
-      requestId: details.requestId,
-      model: settings.settings.model,
-    });
     return mapRequestError(error);
   }
 }
@@ -168,42 +151,6 @@ function readApiKey() {
   }
 
   return trimmed;
-}
-
-function readSafeOpenAiError(error: unknown) {
-  if (error instanceof APIError) {
-    return {
-      name: error.name,
-      httpStatus: error.status ?? null,
-      errorCode: error.code ?? error.type ?? null,
-      requestId: error.requestID ?? null,
-      param: error.param ?? null,
-    };
-  }
-
-  return {
-    name: error instanceof Error ? error.name : "unknown",
-    httpStatus: null,
-    errorCode: null,
-    requestId: null,
-    param: null,
-  };
-}
-
-function logSafeOpenAiFailure(input: {
-  stage: string;
-  httpStatus: number | null;
-  errorCode: string | null;
-  requestId: string | null;
-  model: string;
-}) {
-  console.error("openai_itinerary_failed", {
-    stage: input.stage,
-    httpStatus: input.httpStatus,
-    errorCode: input.errorCode,
-    requestId: input.requestId,
-    model: input.model,
-  });
 }
 
 function mapRequestError(error: unknown): ItineraryModelResult {
@@ -263,27 +210,19 @@ function readSources(response: OpenAI.Responses.Response) {
 }
 
 function rememberSource(found: Map<string, ItinerarySource>, url: string, title: string | null) {
-  if (!isPublicHttpsUrl(url)) {
+  const canonical = canonicalPublicHttpsUrl(url);
+  if (!canonical) {
     return;
   }
 
-  const current = found.get(url);
+  const current = found.get(canonical);
   if (!current) {
-    found.set(url, { url, title });
+    found.set(canonical, { url: canonical, title });
     return;
   }
 
   if (!current.title && title) {
-    found.set(url, { url, title });
-  }
-}
-
-function isPublicHttpsUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.username.length === 0 && url.password.length === 0;
-  } catch {
-    return false;
+    found.set(canonical, { url: canonical, title });
   }
 }
 

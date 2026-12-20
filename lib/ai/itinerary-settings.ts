@@ -90,9 +90,10 @@ export function readItinerarySettings(): ItinerarySettingsResult {
 
   const model = readModel("ITINERARY_MODEL", "gpt-6.1-terra");
   const maxDays = readInteger("ITINERARY_MAX_DAYS", 14, 30);
-  const maxPerUserDay = readInteger("ITINERARY_MAX_PER_USER_DAY", 5, 100);
+  const development = process.env.NODE_ENV !== "production";
+  const maxPerUserDay = readInteger("ITINERARY_MAX_PER_USER_DAY", development ? 20 : 5, 100);
   const maxPerMonth = readInteger("ITINERARY_MAX_PER_MONTH", 20, 10_000);
-  const maxPerIpDay = readInteger("ITINERARY_MAX_PER_IP_DAY", 8, 100);
+  const maxPerIpDay = readInteger("ITINERARY_MAX_PER_IP_DAY", development ? 30 : 8, 100);
   const maxSearches = readInteger("ITINERARY_MAX_SEARCHES", 10, 20);
   const maxOutputTokens = readInteger("ITINERARY_MAX_OUTPUT_TOKENS", 12_000, 128_000);
   const searchContentTokens = readInteger("ITINERARY_SEARCH_CONTENT_TOKENS", 8_000, 50_000);

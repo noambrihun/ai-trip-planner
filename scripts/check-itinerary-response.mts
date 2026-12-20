@@ -159,6 +159,46 @@ const foreignSource = validateItineraryResponse(
   trip,
   sources,
 );
+const utmSource = validateItineraryResponse(
+  response([
+    day(
+      "2027-06-01",
+      price({
+        kind: "found",
+        scope: "person",
+        amount: 12,
+        currency: "EUR",
+        sourceUrl: `${sourceUrl}?utm_source=openai`,
+      }),
+    ),
+    day(
+      "2027-06-02",
+      price({ kind: "found", scope: "person", amount: 0, currency: "EUR", sourceUrl }),
+    ),
+  ]),
+  trip,
+  [{ url: `${sourceUrl}?utm_source=openai`, title: "מוזיאון" }],
+);
+const trailingSlashSource = validateItineraryResponse(
+  response([
+    day(
+      "2027-06-01",
+      price({
+        kind: "found",
+        scope: "person",
+        amount: 12,
+        currency: "EUR",
+        sourceUrl: `${sourceUrl}/`,
+      }),
+    ),
+    day(
+      "2027-06-02",
+      price({ kind: "found", scope: "person", amount: 0, currency: "EUR", sourceUrl }),
+    ),
+  ]),
+  trip,
+  sources,
+);
 const estimateWithUrl = validateItineraryResponse(
   response([
     day(
@@ -221,6 +261,11 @@ const converted = validateItineraryResponse(
 const freePrice = valid.ok ? valid.itinerary.days[1]?.morning.price : null;
 const unknownPrice = valid.ok ? valid.itinerary.days[1]?.evening.price : null;
 const groupPrice = valid.ok ? valid.itinerary.days[0]?.afternoon.price : null;
+const foreignPrice = foreignSource.ok ? foreignSource.itinerary.days[0]?.morning.price : null;
+const utmPrice = utmSource.ok ? utmSource.itinerary.days[0]?.morning.price : null;
+const trailingPrice = trailingSlashSource.ok
+  ? trailingSlashSource.itinerary.days[0]?.morning.price
+  : null;
 
 const report = {
   valid:
@@ -242,7 +287,22 @@ const report = {
   missingDayRejected: !missingDay.ok && missingDay.message.includes("ימים"),
   wrongDateRejected: !wrongDate.ok && wrongDate.message.includes("תאריכים"),
   missingPartRejected: !missingPart.ok,
-  foreignSourceRejected: !foreignSource.ok && foreignSource.message.includes("מקור"),
+  foreignSourceUnknown:
+    foreignSource.ok &&
+    foreignPrice?.availability === "unknown" &&
+    foreignPrice.amount === null &&
+    foreignPrice.sourceUrl === null &&
+    foreignSource.itinerary.days[1]?.morning.price.availability === "free",
+  utmSourceMatched:
+    utmSource.ok &&
+    utmPrice?.availability === "priced" &&
+    utmPrice.kind === "found" &&
+    utmPrice.sourceUrl === sourceUrl,
+  trailingSlashMatched:
+    trailingSlashSource.ok &&
+    trailingPrice?.availability === "priced" &&
+    trailingPrice.kind === "found" &&
+    trailingPrice.sourceUrl === sourceUrl,
   estimateWithUrlRejected: !estimateWithUrl.ok,
   amountWithoutScopeRejected: !amountWithoutScope.ok,
   conversionRejected: !converted.ok && converted.message.includes("שער"),

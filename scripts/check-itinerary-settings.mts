@@ -16,6 +16,7 @@ const names = [
 ];
 
 const previous = new Map(names.map((name) => [name, process.env[name]]));
+const previousNodeEnv = process.env.NODE_ENV;
 
 function restoreEnv() {
   for (const name of names) {
@@ -31,6 +32,15 @@ function restoreEnv() {
 function clearEnv() {
   for (const name of names) {
     delete process.env[name];
+  }
+}
+
+function setNodeEnv(value: string | undefined) {
+  const env = process.env as Record<string, string | undefined>;
+  if (value === undefined) {
+    delete env.NODE_ENV;
+  } else {
+    env.NODE_ENV = value;
   }
 }
 
@@ -54,7 +64,16 @@ function form(days: number, interests: string[]) {
 
 try {
   clearEnv();
+  setNodeEnv("production");
   const defaults = readItinerarySettings();
+  setNodeEnv("development");
+  const developmentDefaults = readItinerarySettings();
+  process.env.ITINERARY_MAX_PER_USER_DAY = "7";
+  process.env.ITINERARY_MAX_PER_IP_DAY = "9";
+  const overridden = readItinerarySettings();
+  delete process.env.ITINERARY_MAX_PER_USER_DAY;
+  delete process.env.ITINERARY_MAX_PER_IP_DAY;
+  setNodeEnv("production");
   process.env.ITINERARY_MAX_DAYS = "0";
   const zeroDays = readItinerarySettings();
   process.env.ITINERARY_MAX_DAYS = "40";
@@ -92,6 +111,15 @@ try {
       defaults.settings.maxPerUserDay === 5 &&
       defaults.settings.maxPerMonth === 20 &&
       defaults.settings.maxPerIpDay === 8 &&
+      developmentDefaults.ok &&
+      developmentDefaults.settings.maxPerUserDay === 20 &&
+      developmentDefaults.settings.maxPerIpDay === 30 &&
+      developmentDefaults.settings.maxPerMonth === 20 &&
+      developmentDefaults.settings.monthlyBudgetUsd === 5 &&
+      overridden.ok &&
+      overridden.settings.maxPerUserDay === 7 &&
+      overridden.settings.maxPerIpDay === 9 &&
+      overridden.settings.monthlyBudgetUsd === 5 &&
       defaults.settings.maxSearches === 10 &&
       defaults.settings.maxOutputTokens === 12000 &&
       defaults.settings.monthlyBudgetUsd === 5 &&
@@ -117,4 +145,5 @@ try {
   }
 } finally {
   restoreEnv();
+  setNodeEnv(previousNodeEnv);
 }

@@ -94,6 +94,14 @@ try {
   }
   const settings = loaded.settings;
   const reservedCents = reservationCentsFor(settings);
+  const dailySettings: ItinerarySettings = {
+    ...settings,
+    maxPerMonth: Math.max(settings.maxPerMonth, settings.maxPerUserDay + 5),
+    monthlyBudgetUsd: Math.max(
+      settings.monthlyBudgetUsd,
+      settings.reservationUsd * (settings.maxPerUserDay + 5),
+    ),
+  };
 
   const underUser = userKey("under");
   const underIp = ipKey("under");
@@ -101,12 +109,15 @@ try {
   const under = await reserve(underUser, underIp, underId, juneNow, settings);
   const monthAfterUnder = await AiUsageMonth.findOne({ month: "2099-06" });
 
+  await deleteAiUsageMonthByKey("2099-06");
+  await AiUsageEvent.deleteMany({ month: "2099-06" });
+  await AiUsageDay.deleteMany({ day: jerusalemDayKey(juneNow) });
   const dailyUser = userKey("daily");
   const dailyIp = ipKey("daily");
   const dailyResults = [];
-  for (let index = 0; index < settings.maxPerUserDay; index += 1) {
+  for (let index = 0; index < dailySettings.maxPerUserDay; index += 1) {
     dailyResults.push(
-      await reserve(dailyUser, dailyIp, nextRequestId(`daily-${index}`), juneNow, settings),
+      await reserve(dailyUser, dailyIp, nextRequestId(`daily-${index}`), juneNow, dailySettings),
     );
   }
   const dailyBlocked = await reserve(
@@ -114,7 +125,7 @@ try {
     dailyIp,
     nextRequestId("daily-block"),
     juneNow,
-    settings,
+    dailySettings,
   );
   const monthAfterDailyBlock = await AiUsageMonth.findOne({ month: "2099-06" });
 
@@ -179,8 +190,8 @@ try {
   const parallelUser = userKey("parallel");
   const parallelIp = ipKey("parallel");
   const parallelDaily = await Promise.all(
-    Array.from({ length: settings.maxPerUserDay + 3 }, (_, index) =>
-      reserve(parallelUser, parallelIp, nextRequestId(`parallel-${index}`), juneNow, settings),
+    Array.from({ length: dailySettings.maxPerUserDay + 3 }, (_, index) =>
+      reserve(parallelUser, parallelIp, nextRequestId(`parallel-${index}`), juneNow, dailySettings),
     ),
   );
 
@@ -202,22 +213,22 @@ try {
   await AiUsageDay.deleteMany({ day: { $in: [jerusalemDayKey(juneNow), jerusalemDayKey(juneNextDay)] } });
   const rolloverUser = userKey("roll");
   const rolloverIp = ipKey("roll");
-  for (let index = 0; index < settings.maxPerUserDay; index += 1) {
-    await reserve(rolloverUser, rolloverIp, nextRequestId(`roll-${index}`), juneNow, settings);
+  for (let index = 0; index < dailySettings.maxPerUserDay; index += 1) {
+    await reserve(rolloverUser, rolloverIp, nextRequestId(`roll-${index}`), juneNow, dailySettings);
   }
   const sameDayBlocked = await reserve(
     rolloverUser,
     rolloverIp,
     nextRequestId("roll-same"),
     juneNow,
-    settings,
+    dailySettings,
   );
   const nextDayAllowed = await reserve(
     rolloverUser,
     rolloverIp,
     nextRequestId("roll-next"),
     juneNextDay,
-    settings,
+    dailySettings,
   );
 
   const monthCapSettings: ItinerarySettings = {
@@ -300,7 +311,7 @@ try {
       dailyBlocked.code === "daily" &&
       dailyBlocked.message === dailyLimitMessage,
     partialFailureKeepsMonth:
-      monthAfterDailyBlock?.count === 1 + settings.maxPerUserDay,
+      monthAfterDailyBlock?.count === dailySettings.maxPerUserDay,
     monthlyLimit:
       monthlyAllowed.every((result) => result.ok) &&
       !monthlyBlocked.ok &&
@@ -312,7 +323,7 @@ try {
       budgetBlocked.code === "budget" &&
       budgetBlocked.message === budgetLimitMessage,
     parallelDaily:
-      parallelDaily.filter((result) => result.ok).length === settings.maxPerUserDay &&
+      parallelDaily.filter((result) => result.ok).length === dailySettings.maxPerUserDay &&
       parallelDaily.filter((result) => !result.ok).length === 3,
     duplicateRequest:
       duplicatePair.filter((result) => result.ok).length === 1 &&

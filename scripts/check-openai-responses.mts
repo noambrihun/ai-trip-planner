@@ -35,7 +35,7 @@ function responseBody(status: "completed" | "failed") {
           type: "search",
           queries: ["acropolis tickets"],
           sources: [
-            { type: "url", url: "https://example.com/tickets" },
+            { type: "url", url: "https://example.com/tickets?utm_source=openai" },
             { type: "url", url: "http://example.com/insecure" },
           ],
         },
@@ -52,7 +52,7 @@ function responseBody(status: "completed" | "failed") {
             annotations: [
               {
                 type: "url_citation",
-                url: "https://example.com/tickets",
+                url: "https://example.com/tickets?utm_source=openai",
                 title: "כרטיסים",
                 start_index: 0,
                 end_index: 4,
@@ -157,6 +157,14 @@ try {
       user_location?: { type?: string; country?: string; timezone?: string };
     }>;
     include?: string[];
+    text?: {
+      format?: {
+        type?: string;
+        name?: string;
+        strict?: boolean;
+        schema?: { required?: string[]; properties?: { tripSummary?: { type?: string } } };
+      };
+    };
   } | null;
 
   const limited = await requestItineraryModel(
@@ -223,7 +231,12 @@ try {
       requestBody.tools[0]?.search_context_size === "low" &&
       requestBody.tools[0]?.user_location?.type === "approximate" &&
       requestBody.tools[0]?.user_location?.country === "IL" &&
-      requestBody.include?.[0] === "web_search_call.action.sources",
+      requestBody.include?.[0] === "web_search_call.action.sources" &&
+      requestBody.text?.format?.type === "json_schema" &&
+      requestBody.text.format.name === "itinerary_response" &&
+      requestBody.text.format.strict === true &&
+      requestBody.text.format.schema?.required?.includes("tripSummary") === true &&
+      requestBody.text.format.schema?.properties?.tripSummary?.type === "string",
     errorsAreHebrew:
       !limited.ok &&
       limited.code === "limited" &&

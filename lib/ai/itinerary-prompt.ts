@@ -48,6 +48,7 @@ function buildInstructions(maxSearches: number) {
     "אל תכפיל ואל תחלק סכום כדי ליצור את המחיר השני, אלא אם המקור עצמו מציין את שניהם.",
     "כשאין סכום, amount הוא null וגם scope הוא null.",
     "המבנה הקבוע הוא days ו־tripSummary.",
+    "tripSummary חובה להיות מחרוזת טקסט אחת בעברית, לא אובייקט, לא רשימה ולא ערך ריק.",
     "כל יום כולל date, title, summary, morning, afternoon, evening.",
     "כל חלק כולל time, title, description, transport, tip, price.",
     "price כולל kind, scope, amount, currency, sourceUrl.",
