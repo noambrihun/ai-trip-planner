@@ -1,3 +1,5 @@
+import { ItineraryLinkButton } from "@/components/itinerary/ItineraryLinkButton";
+import { safeDisplayHref } from "@/lib/itinerary/display-links";
 import type { ItineraryPrice as Price } from "@/lib/validators/itinerary-response";
 
 export function ItineraryPrice({ price, demo }: { price: Price; demo: boolean }) {
@@ -11,9 +13,10 @@ export function ItineraryPrice({ price, demo }: { price: Price; demo: boolean })
     : price.kind === "found"
       ? demo ? "סכום עם מקור לדוגמה" : "מחיר שנמצא במקור"
       : demo ? "מחיר משוער לדוגמה" : "מחיר משוער";
+  const sourceHref = safeDisplayHref(price.sourceUrl);
 
   return (
-    <div className="text-sm">
+    <div className="min-w-0 text-sm">
       <p className="font-medium text-navy">
         {kind}
         <span className="text-muted">{` · ${scope}`}</span>
@@ -23,15 +26,12 @@ export function ItineraryPrice({ price, demo }: { price: Price; demo: boolean })
           <span dir="ltr">{price.amount} {price.currency}</span>
         </p>
       ) : null}
-      {price.sourceUrl ? (
-        <a
-          href={price.sourceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-2 inline-flex text-sm font-medium text-sky-deep underline-offset-4 hover:underline"
-        >
-          {demo ? "מקור לדוגמה" : "למקור"}
-        </a>
+      {sourceHref ? (
+        <div className="mt-2">
+          <ItineraryLinkButton href={sourceHref}>
+            {demo ? "מקור לדוגמה" : "למקור"}
+          </ItineraryLinkButton>
+        </div>
       ) : null}
     </div>
   );

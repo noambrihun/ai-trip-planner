@@ -1,4 +1,5 @@
 import { ItineraryDayCard } from "@/components/itinerary/ItineraryDayCard";
+import { ItineraryRichText } from "@/components/itinerary/ItineraryRichText";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import type { ValidatedItinerary } from "@/lib/validators/itinerary-response";
@@ -63,7 +64,7 @@ export function ItineraryView({
           <Fact label="מטיילים" value={String(header.travelers)} ltr />
           <Fact label="תקציב" value={`₪${header.budget}`} ltr />
         </dl>
-        <p className="mt-5 text-sm leading-6 text-muted">{itinerary.tripSummary}</p>
+        <ItineraryRichText className="mt-5 text-sm leading-6 text-muted" text={itinerary.tripSummary} />
       </Card>
       <ol className="grid gap-4">
         {itinerary.days.map((day) => (
