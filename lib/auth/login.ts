@@ -53,13 +53,19 @@ export async function loginUser(input: {
   }
 
   try {
-    await connectDB();
+    const connection = await connectDB();
     const user = await User.findOne({ email: parsed.data.email }).select(
       "+passwordHash +passwordSalt",
     );
     const passwordMatches = user
       ? await verifyPassword(parsed.data.password, user.passwordSalt, user.passwordHash)
       : await verifyPassword(parsed.data.password, dummySalt, dummyHash).then(() => false);
+
+    logLoginDiagnostic({
+      dbName: connection.connection.name || null,
+      userFound: Boolean(user),
+      passwordMatched: Boolean(user) && passwordMatches,
+    });
 
     if (!user || !passwordMatches) {
       return { ok: false, code: "credentials" };
@@ -71,4 +77,20 @@ export async function loginUser(input: {
   } catch {
     return { ok: false, code: "unavailable" };
   }
+}
+
+function logLoginDiagnostic(input: {
+  dbName: string | null;
+  userFound: boolean;
+  passwordMatched: boolean;
+}) {
+  if (process.env.LOGIN_DIAGNOSTICS !== "true") {
+    return;
+  }
+
+  console.info("login_diagnostic", {
+    dbName: input.dbName,
+    userFound: input.userFound,
+    passwordMatched: input.passwordMatched,
+  });
 }
