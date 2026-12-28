@@ -94,11 +94,11 @@ export function readItinerarySettings(): ItinerarySettingsResult {
   const maxPerUserDay = readInteger("ITINERARY_MAX_PER_USER_DAY", development ? 20 : 5, 100);
   const maxPerMonth = readInteger("ITINERARY_MAX_PER_MONTH", 20, 10_000);
   const maxPerIpDay = readInteger("ITINERARY_MAX_PER_IP_DAY", development ? 30 : 8, 100);
-  const maxSearches = readInteger("ITINERARY_MAX_SEARCHES", 10, 20);
-  const maxOutputTokens = readInteger("ITINERARY_MAX_OUTPUT_TOKENS", 12_000, 128_000);
+  const maxSearches = readInteger("ITINERARY_MAX_SEARCHES", 16, 20);
+  const maxOutputTokens = readInteger("ITINERARY_MAX_OUTPUT_TOKENS", 24_000, 128_000);
   const searchContentTokens = readInteger("ITINERARY_SEARCH_CONTENT_TOKENS", 8_000, 50_000);
   const monthlyBudgetUsd = readBudget("ITINERARY_MONTHLY_BUDGET_USD", 5, 1_000);
-  const requestTimeoutMs = readInteger("ITINERARY_REQUEST_TIMEOUT_MS", 120_000, 180_000, 5_000);
+  const requestTimeoutMs = readInteger("ITINERARY_REQUEST_TIMEOUT_MS", 180_000, 180_000, 5_000);
 
   if (
     model === null ||

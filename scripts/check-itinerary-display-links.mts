@@ -15,6 +15,12 @@ const credentials = parseDisplayLinks("[סודי](https://user:pass@example.com/
 const duplicate = parseDisplayLinks(
   "[מוזיאון](https://example.com/museum) וגם https://example.com/museum/",
 );
+const parentheticalHost = parseDisplayLinks(
+  "פרטים באתר הרשמי (parisjetaime.com)",
+  ["https://www.parisjetaime.com/eng/culture/tuileries-garden-p513"],
+);
+const unmatchedHost = parseDisplayLinks("פרטים באתר הרשמי (parisjetaime.com)");
+const inventedHost = parseDisplayLinks("parisjetaime.com");
 
 const report = {
   markdown:
@@ -49,6 +55,13 @@ const report = {
   credentialsBlocked: credentials.links.length === 0 && credentials.text === "סודי",
   duplicateCanonical:
     duplicate.links.length === 1 && duplicate.links[0]?.href === "https://example.com/museum",
+  parentheticalHostRemoved:
+    parentheticalHost.text === "פרטים באתר הרשמי" &&
+    parentheticalHost.links.length === 0 &&
+    !parentheticalHost.text.includes("parisjetaime.com"),
+  unmatchedHostKept:
+    unmatchedHost.text === "פרטים באתר הרשמי (parisjetaime.com)" && unmatchedHost.links.length === 0,
+  domainNotInvented: inventedHost.links.length === 0 && inventedHost.text === "parisjetaime.com",
   safeHref: safeDisplayHref("https://example.com/museum") === "https://example.com/museum",
   unsafeHref: safeDisplayHref("javascript:alert(1)") === null,
 };

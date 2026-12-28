@@ -120,16 +120,16 @@ try {
       overridden.settings.maxPerUserDay === 7 &&
       overridden.settings.maxPerIpDay === 9 &&
       overridden.settings.monthlyBudgetUsd === 5 &&
-      defaults.settings.maxSearches === 10 &&
-      defaults.settings.maxOutputTokens === 12000 &&
+      defaults.settings.maxSearches === 16 &&
+      defaults.settings.maxOutputTokens === 24000 &&
       defaults.settings.monthlyBudgetUsd === 5 &&
-      defaults.settings.reservationUsd === 0.25 &&
-      defaults.settings.requestTimeoutMs === 120_000 &&
+      defaults.settings.reservationUsd === 0.41 &&
+      defaults.settings.requestTimeoutMs === 180_000 &&
       defaults.settings.plan === "free",
     invalidRejected:
       !zeroDays.ok && !hugeDays.ok && !badModel.ok && !lowBudget.ok,
     blankUsesDefault: blankDays.ok && blankDays.settings.maxDays === 14,
-    astraReservation: astra.ok && astra.settings.reservationUsd === 1.24,
+    astraReservation: astra.ok && astra.settings.reservationUsd === 2.16,
     tenDays: tenDays.ok && tenDays.settings.maxDays === 10,
     allInterests: accepted.ok && accepted.data.days === 14 && accepted.data.interests.length === 14,
     fifteenRejected: !tooLong.ok && tooLong.errors.returnDate?.[0]?.includes("14"),

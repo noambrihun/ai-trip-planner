@@ -2,9 +2,17 @@ import { ItineraryLinkButton } from "@/components/itinerary/ItineraryLinkButton"
 import { safeDisplayHref } from "@/lib/itinerary/display-links";
 import type { ItineraryPrice as Price } from "@/lib/validators/itinerary-response";
 
-export function ItineraryPrice({ price, demo }: { price: Price; demo: boolean }) {
+export function ItineraryPrice({
+  price,
+  demo,
+  showSource = true,
+}: {
+  price: Price;
+  demo: boolean;
+  showSource?: boolean;
+}) {
   if (price.availability === "unknown") {
-    return <p className="text-sm font-medium text-muted">מחיר לא ידוע</p>;
+    return null;
   }
 
   const scope = price.scope === "person" ? "לנוסע" : "לכל הקבוצה";
@@ -13,7 +21,7 @@ export function ItineraryPrice({ price, demo }: { price: Price; demo: boolean })
     : price.kind === "found"
       ? demo ? "סכום עם מקור לדוגמה" : "מחיר שנמצא במקור"
       : demo ? "מחיר משוער לדוגמה" : "מחיר משוער";
-  const sourceHref = safeDisplayHref(price.sourceUrl);
+  const sourceHref = showSource ? safeDisplayHref(price.sourceUrl) : null;
 
   return (
     <div className="min-w-0 text-sm">

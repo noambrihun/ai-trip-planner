@@ -1,7 +1,13 @@
+import { itineraryActivityCategories } from "@/lib/itinerary/activity-categories";
+
 const textSchema = {
   type: "string",
   minLength: 1,
   maxLength: 2000,
+} as const;
+
+const nullableTextSchema = {
+  anyOf: [textSchema, { type: "null" }],
 } as const;
 
 const nullableStringSchema = {
@@ -10,6 +16,19 @@ const nullableStringSchema = {
 
 const nullableNumberSchema = {
   anyOf: [{ type: "number" }, { type: "null" }],
+} as const;
+
+const nullableIntegerSchema = {
+  anyOf: [{ type: "integer", minimum: 1, maximum: 720 }, { type: "null" }],
+} as const;
+
+const timeSchema = {
+  type: "string",
+  pattern: "^([01]\\d|2[0-3]):[0-5]\\d$",
+} as const;
+
+const nullableTimeSchema = {
+  anyOf: [timeSchema, { type: "null" }],
 } as const;
 
 const priceSchema = {
@@ -27,18 +46,50 @@ const priceSchema = {
   },
 } as const;
 
-const partSchema = {
+const activitySchema = {
   type: "object",
   additionalProperties: false,
-  required: ["time", "title", "description", "transport", "tip", "price"],
+  required: [
+    "startTime",
+    "endTime",
+    "durationMinutes",
+    "title",
+    "originalName",
+    "category",
+    "area",
+    "description",
+    "highlight",
+    "whatToDo",
+    "transport",
+    "tip",
+    "sourceUrl",
+    "price",
+  ],
   properties: {
-    time: textSchema,
+    startTime: timeSchema,
+    endTime: nullableTimeSchema,
+    durationMinutes: nullableIntegerSchema,
     title: textSchema,
+    originalName: nullableTextSchema,
+    category: {
+      anyOf: [{ type: "string", enum: [...itineraryActivityCategories] }, { type: "null" }],
+    },
+    area: nullableTextSchema,
     description: textSchema,
-    transport: textSchema,
-    tip: textSchema,
+    highlight: nullableTextSchema,
+    whatToDo: nullableTextSchema,
+    transport: nullableTextSchema,
+    tip: nullableTextSchema,
+    sourceUrl: nullableStringSchema,
     price: priceSchema,
   },
+} as const;
+
+const activityListSchema = {
+  type: "array",
+  minItems: 0,
+  maxItems: 6,
+  items: activitySchema,
 } as const;
 
 const daySchema = {
@@ -49,17 +100,18 @@ const daySchema = {
     date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
     title: textSchema,
     summary: textSchema,
-    morning: partSchema,
-    afternoon: partSchema,
-    evening: partSchema,
+    morning: activityListSchema,
+    afternoon: activityListSchema,
+    evening: activityListSchema,
   },
 } as const;
 
 export const itineraryResponseJsonSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["days", "tripSummary"],
+  required: ["schemaVersion", "days", "tripSummary", "tripNotes"],
   properties: {
+    schemaVersion: { type: "integer", enum: [2] },
     days: {
       type: "array",
       minItems: 1,
@@ -67,6 +119,7 @@ export const itineraryResponseJsonSchema = {
       items: daySchema,
     },
     tripSummary: textSchema,
+    tripNotes: nullableTextSchema,
   },
 } as const;
 

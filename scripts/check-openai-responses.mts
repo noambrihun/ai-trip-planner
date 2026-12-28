@@ -162,7 +162,14 @@ try {
         type?: string;
         name?: string;
         strict?: boolean;
-        schema?: { required?: string[]; properties?: { tripSummary?: { type?: string } } };
+        schema?: {
+          required?: string[];
+          properties?: {
+            tripSummary?: { type?: string };
+            schemaVersion?: { enum?: number[] };
+            days?: { items?: { properties?: { morning?: { type?: string } } } };
+          };
+        };
       };
     };
   } | null;
@@ -224,8 +231,8 @@ try {
       successCalls[0]?.authorization === `Bearer ${testKey}` &&
       requestBody?.model === "gpt-6.1-terra" &&
       requestBody.store === false &&
-      requestBody.max_output_tokens === 12000 &&
-      requestBody.max_tool_calls === 10 &&
+      requestBody.max_output_tokens === 24000 &&
+      requestBody.max_tool_calls === 16 &&
       requestBody.reasoning?.effort === "low" &&
       requestBody.tools?.[0]?.type === "web_search" &&
       requestBody.tools[0]?.search_context_size === "low" &&
@@ -236,7 +243,10 @@ try {
       requestBody.text.format.name === "itinerary_response" &&
       requestBody.text.format.strict === true &&
       requestBody.text.format.schema?.required?.includes("tripSummary") === true &&
-      requestBody.text.format.schema?.properties?.tripSummary?.type === "string",
+      requestBody.text.format.schema?.required?.includes("schemaVersion") === true &&
+      requestBody.text.format.schema?.properties?.tripSummary?.type === "string" &&
+      requestBody.text.format.schema?.properties?.schemaVersion?.enum?.[0] === 2 &&
+      requestBody.text.format.schema?.properties?.days?.items?.properties?.morning?.type === "array",
     errorsAreHebrew:
       !limited.ok &&
       limited.code === "limited" &&

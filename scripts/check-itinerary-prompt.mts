@@ -27,7 +27,11 @@ function restoreEnv() {
   }
 }
 
-function trip(destination: string, days = 4): ItineraryRequest {
+function trip(
+  destination: string,
+  days = 4,
+  extras: Partial<ItineraryRequest> = {},
+): ItineraryRequest {
   const departureDate = new Date(2027, 5, 1);
   const returnDate = new Date(2027, 5, days);
   return {
@@ -39,6 +43,7 @@ function trip(destination: string, days = 4): ItineraryRequest {
     budget: 4000,
     interests: itineraryInterests.map((interest) => interest.id),
     days,
+    ...extras,
   };
 }
 
@@ -63,11 +68,17 @@ try {
   const first = buildItineraryPrompt(trip(injectedDestination));
   const second = buildItineraryPrompt(trip("עיר אחרת לגמרי"));
   const twoDay = buildItineraryPrompt(trip("אתונה", 2));
+  const solo = buildItineraryPrompt(trip("פריז", 3, { travelers: 1, budget: 1500, interests: ["food"] }));
+  const family = buildItineraryPrompt(
+    trip("פריז", 7, { travelers: 4, budget: 12000, interests: ["family", "museums"] }),
+  );
   process.env.ITINERARY_MAX_DAYS = "0";
   const invalid = buildItineraryPrompt(trip(injectedDestination));
 
   const inputJson = first.ok ? JSON.parse(first.input.split("\n").at(-1) ?? "") : null;
   const twoDayJson = twoDay.ok ? JSON.parse(twoDay.input.split("\n").at(-1) ?? "") : null;
+  const soloJson = solo.ok ? JSON.parse(solo.input.split("\n").at(-1) ?? "") : null;
+  const familyJson = family.ok ? JSON.parse(family.input.split("\n").at(-1) ?? "") : null;
   const labels = itineraryInterests.map((interest) => interest.label);
   const requiredRules = [
     "מחיר לנוסע",
@@ -83,8 +94,9 @@ try {
     "שעות פתיחה",
     "זמני נסיעה",
     "אתר של המקום",
-    "10 חיפושים",
+    "16 חיפושים",
     "tripSummary",
+    "tripNotes",
     "מחרוזת טקסט אחת",
     "sourceUrl",
     "שם מקום, שכונה או אתר אמיתי",
@@ -104,9 +116,21 @@ try {
     "אתר רשמי של המקום, של המפעיל, של העירייה או של גוף תיירות רשמי",
     "חפש קודם אטרקציות ומסעדות מרכזיות ליעד ולתאריכים",
     "אם לא נמצא מקום מאומת, אל תמציא המלצה כדי להשלים את המסלול",
-    "שהמידע דורש בדיקה",
     "אל תציג המלצה לא מאומתת כאילו אומתה",
     "כל המלצה חייבת להיות ביעד הטיול",
+    "בנה כל יום כמסלול רציף לפי מיקום",
+    "אל תחצה את העיר הלוך ושוב באותו יום",
+    "אם המרחק לא אומת, אל תניח שהמקומות קרובים",
+    "אחרי פעילות ארוכה אל תשלב יעד רחוק מיד",
+    "אל תכתוב מרחק או זמן נסיעה מדויקים שלא אומתו בחיפוש",
+    "אמת גם אזור או שכונה כשזה נחוץ לסדר הגאוגרפי",
+    "בוקר, צהריים וערב הם מערכים של פעילויות",
+    "4 עד 6 פעילויות משמעותיות",
+    "schemaVersion חייב להיות 2",
+    "אל תחזיר placeId",
+    "אל תמלא את התיאור באזהרות חוזרות",
+    "אם אין טיפ בעל ערך, החזר null",
+    "אל תבטיח עמידה בתקציב בלי נתונים מספקים",
   ];
 
   const report = {
@@ -133,6 +157,18 @@ try {
       twoDayJson.calendar?.[0]?.isReturnDay === false &&
       twoDayJson.calendar?.[1]?.isArrivalDay === false &&
       twoDayJson.calendar?.[1]?.isReturnDay === true,
+    soloBudgetInput:
+      solo.ok &&
+      soloJson?.travelers === 1 &&
+      soloJson?.budgetIls === 1500 &&
+      soloJson?.interests?.length === 1 &&
+      soloJson.calendar?.[0]?.isArrivalDay === true &&
+      soloJson.calendar?.[2]?.isReturnDay === true,
+    familyInput:
+      family.ok &&
+      familyJson?.travelers === 4 &&
+      familyJson?.budgetIls === 12000 &&
+      familyJson?.dayCount === 7,
     rules: first.ok && requiredRules.every((rule) => first.instructions.includes(rule)),
     length:
       first.ok &&

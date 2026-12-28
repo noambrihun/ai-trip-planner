@@ -65,6 +65,9 @@ export function ItineraryView({
           <Fact label="תקציב" value={`₪${header.budget}`} ltr />
         </dl>
         <ItineraryRichText className="mt-5 text-sm leading-6 text-muted" text={itinerary.tripSummary} />
+        {itinerary.tripNotes ? (
+          <ItineraryRichText className="mt-3 text-sm leading-6 text-muted" text={itinerary.tripNotes} />
+        ) : null}
       </Card>
       <ol className="grid gap-4">
         {itinerary.days.map((day) => (

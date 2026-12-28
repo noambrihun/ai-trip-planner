@@ -10,8 +10,12 @@ export type DisplayLinkParse = {
 };
 
 const bareHttpsPattern = /https:\/\/[^\s<>"']+/g;
+const parentheticalHostPattern = /\(\s*((?:www\.)?[a-z0-9.-]+\.[a-z]{2,})\s*\)/gi;
 
-export function parseDisplayLinks(value: string): DisplayLinkParse {
+export function parseDisplayLinks(
+  value: string,
+  knownHrefs: readonly string[] = [],
+): DisplayLinkParse {
   const links: DisplayLink[] = [];
   const seen = new Set<string>();
 
@@ -37,10 +41,31 @@ export function parseDisplayLinks(value: string): DisplayLinkParse {
     return href ? "" : url;
   });
 
+  const hosts = listedHosts([...knownHrefs, ...links.map((link) => link.href)]);
+  text = text.replace(parentheticalHostPattern, (full, host: string) => {
+    return hosts.has(normalizeHost(host)) ? "" : full;
+  });
+
   return {
     text: tidyText(text),
     links,
   };
+}
+
+export function uniqueDisplayLinks(hrefs: readonly (string | null | undefined)[]) {
+  const links: DisplayLink[] = [];
+  const seen = new Set<string>();
+
+  for (const value of hrefs) {
+    const href = safeDisplayHref(value);
+    if (!href || seen.has(href)) {
+      continue;
+    }
+    seen.add(href);
+    links.push({ href });
+  }
+
+  return links;
 }
 
 function replaceMarkdownLinks(value: string, remember: (raw: string) => string | null) {
@@ -101,6 +126,22 @@ export function safeDisplayHref(value: string | null | undefined) {
     return null;
   }
   return canonicalPublicHttpsUrl(value);
+}
+
+function listedHosts(hrefs: readonly string[]) {
+  const hosts = new Set<string>();
+  for (const href of hrefs) {
+    const canonical = canonicalPublicHttpsUrl(href);
+    if (!canonical) {
+      continue;
+    }
+    hosts.add(normalizeHost(new URL(canonical).hostname));
+  }
+  return hosts;
+}
+
+function normalizeHost(value: string) {
+  return value.trim().toLowerCase().replace(/^www\./, "");
 }
 
 function stripTrailingPunctuation(value: string) {
