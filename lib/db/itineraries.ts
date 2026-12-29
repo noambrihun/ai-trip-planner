@@ -8,6 +8,7 @@ import {
   validateItineraryResponse,
   type ValidatedItinerary,
 } from "@/lib/validators/itinerary-response";
+import { attachPlaceMatches, readPlaceMatchesForUser } from "@/lib/db/place-matches";
 
 export type SaveItineraryResult =
   | { ok: true; id: string }
@@ -104,7 +105,12 @@ export async function readItineraryForUser(
       return { ok: true, itinerary: null, trip: owned.trip };
     }
 
-    return { ok: true, itinerary: checked.itinerary, trip: owned.trip };
+    const matches = await readPlaceMatchesForUser(tripId, userId);
+    return {
+      ok: true,
+      itinerary: attachPlaceMatches(checked.itinerary, matches),
+      trip: owned.trip,
+    };
   } catch {
     return { ok: false, code: "database" };
   }

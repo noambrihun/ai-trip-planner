@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import {
   saveTripDetails,
   type SaveTripState,
@@ -68,25 +68,29 @@ export function TripForm({
     initialSaveState,
   );
   const [values, setValues] = useState(state.values);
+  const [submittedValues, setSubmittedValues] = useState(state.values);
   const [originCityCode, setOriginCityCode] = useState("");
   const [destinationCityCode, setDestinationCityCode] = useState("");
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
 
-  useEffect(() => {
+  if (state.values !== submittedValues) {
+    setSubmittedValues(state.values);
     setValues(state.values);
-  }, [state.values]);
+  }
 
-  useEffect(() => {
-    if (!state.originChoices.some((city) => city.cityCode === originCityCode)) {
-      setOriginCityCode("");
-    }
-  }, [state.originChoices, originCityCode]);
+  if (
+    originCityCode !== "" &&
+    !state.originChoices.some((city) => city.cityCode === originCityCode)
+  ) {
+    setOriginCityCode("");
+  }
 
-  useEffect(() => {
-    if (!state.destinationChoices.some((city) => city.cityCode === destinationCityCode)) {
-      setDestinationCityCode("");
-    }
-  }, [state.destinationChoices, destinationCityCode]);
+  if (
+    destinationCityCode !== "" &&
+    !state.destinationChoices.some((city) => city.cityCode === destinationCityCode)
+  ) {
+    setDestinationCityCode("");
+  }
 
   function toggleInterest(id: string) {
     setSelectedInterests((current) =>

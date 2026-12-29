@@ -19,12 +19,14 @@ export function ItineraryView({
   header,
   itinerary,
   demo,
+  tripId,
 }: {
   status: "loading" | "error" | "ready";
   message?: string;
   header?: ItineraryHeader;
   itinerary?: ValidatedItinerary;
   demo: boolean;
+  tripId?: string;
 }) {
   if (status === "loading") {
     return (
@@ -72,7 +74,7 @@ export function ItineraryView({
       <ol className="grid gap-4">
         {itinerary.days.map((day) => (
           <li key={day.date}>
-            <ItineraryDayCard day={day} demo={demo} />
+            <ItineraryDayCard day={day} demo={demo} tripId={tripId} />
           </li>
         ))}
       </ol>

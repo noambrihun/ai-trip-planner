@@ -49,9 +49,11 @@ export async function requestVerificationLink(
 }
 
 export async function sendMyVerificationLink(
-  _previous: VerifyRequestState,
-  _formData: FormData,
+  previous: VerifyRequestState,
+  formData: FormData,
 ): Promise<VerifyRequestState> {
+  void previous;
+  void formData;
   await connection();
   const viewer = await readCurrentUser();
   if (!viewer) {

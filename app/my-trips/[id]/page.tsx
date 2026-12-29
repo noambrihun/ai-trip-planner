@@ -81,6 +81,7 @@ async function SavedItineraryContent({ params }: { params: Promise<{ id: string 
       header={result.trip}
       itinerary={result.itinerary}
       demo={false}
+      tripId={id}
     />
   );
 }

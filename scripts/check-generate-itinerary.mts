@@ -9,7 +9,7 @@ import {
   deleteAiUsageMonthByKey,
   jerusalemDayKey,
 } from "../lib/db/ai-usage.ts";
-import { deleteItineraryById, saveItineraryForUser } from "../lib/db/itineraries.ts";
+import { deleteItineraryById } from "../lib/db/itineraries.ts";
 import { connectDB } from "../lib/db/mongodb.ts";
 import { deleteTripById, saveTrip, type NewTrip } from "../lib/db/trips.ts";
 import { createUser, deleteUserById } from "../lib/db/users.ts";

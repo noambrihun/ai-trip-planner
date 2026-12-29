@@ -1,3 +1,5 @@
+import type { PlaceMatchStatus } from "@/lib/google-maps/place-types";
+
 export type ItineraryPlace = {
   placeId: string | null;
   address: string | null;
@@ -6,6 +8,7 @@ export type ItineraryPlace = {
   distanceFromPreviousMeters: number | null;
   travelMinutesFromPrevious: number | null;
   travelMode: string | null;
+  matchStatus: PlaceMatchStatus | null;
 };
 
 export function emptyItineraryPlace(): ItineraryPlace {
@@ -17,6 +20,7 @@ export function emptyItineraryPlace(): ItineraryPlace {
     distanceFromPreviousMeters: null,
     travelMinutesFromPrevious: null,
     travelMode: null,
+    matchStatus: null,
   };
 }
 

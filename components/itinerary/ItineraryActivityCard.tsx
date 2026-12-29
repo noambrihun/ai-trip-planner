@@ -1,6 +1,7 @@
 import { ItineraryLinkButton } from "@/components/itinerary/ItineraryLinkButton";
 import { ItineraryPrice } from "@/components/itinerary/ItineraryPrice";
 import { ItineraryRichText } from "@/components/itinerary/ItineraryRichText";
+import { ShowPlaceAddress } from "@/components/itinerary/ShowPlaceAddress";
 import {
   activityDisplayText,
   activitySourceLinks,
@@ -9,19 +10,32 @@ import {
   shouldShowPrice,
 } from "@/lib/itinerary/activity-display";
 import { itineraryActivityCategoryLabel } from "@/lib/itinerary/activity-categories";
+import { googleMapsPlaceUrl } from "@/lib/itinerary/maps-links";
 import type { ItineraryActivity } from "@/lib/validators/itinerary-response";
 
 export function ItineraryActivityCard({
   activity,
   demo,
+  tripId,
+  date,
+  part,
+  index,
 }: {
   activity: ItineraryActivity;
   demo: boolean;
+  tripId?: string;
+  date?: string;
+  part?: "morning" | "afternoon" | "evening";
+  index?: number;
 }) {
   const links = activitySourceLinks(activity);
   const knownHrefs = links.map((link) => link.href);
   const duration = formatActivityDuration(activity.durationMinutes);
   const category = activity.category ? itineraryActivityCategoryLabel(activity.category) : null;
+  const mapsHref =
+    activity.place.matchStatus === "verified" && activity.place.placeId
+      ? googleMapsPlaceUrl(activity.originalName ?? activity.title, activity.place.placeId)
+      : null;
 
   return (
     <article className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-line sm:p-5">
@@ -66,14 +80,20 @@ export function ItineraryActivityCard({
           <ItineraryPrice price={activity.price} demo={demo} showSource={false} />
         </div>
       ) : null}
-      {links.length > 0 ? (
+      {links.length > 0 || mapsHref ? (
         <div className="mt-4 flex flex-wrap gap-2">
           {links.map((link) => (
             <ItineraryLinkButton key={link.href} href={link.href}>
               {demo ? "מקור לדוגמה" : "מקור האתר"}
             </ItineraryLinkButton>
           ))}
+          {mapsHref ? (
+            <ItineraryLinkButton href={mapsHref}>פתיחה ב-Google Maps</ItineraryLinkButton>
+          ) : null}
         </div>
+      ) : null}
+      {mapsHref && tripId && date && part !== undefined && index !== undefined ? (
+        <ShowPlaceAddress tripId={tripId} date={date} part={part} index={index} />
       ) : null}
     </article>
   );

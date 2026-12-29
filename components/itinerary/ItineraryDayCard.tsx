@@ -9,7 +9,15 @@ const parts = [
   { key: "evening", label: "ערב" },
 ] as const;
 
-export function ItineraryDayCard({ day, demo }: { day: ItineraryDay; demo: boolean }) {
+export function ItineraryDayCard({
+  day,
+  demo,
+  tripId,
+}: {
+  day: ItineraryDay;
+  demo: boolean;
+  tripId?: string;
+}) {
   return (
     <Card className="min-w-0 overflow-hidden p-0">
       <div className="min-w-0 border-b border-line px-5 py-5 sm:px-6">
@@ -24,8 +32,11 @@ export function ItineraryDayCard({ day, demo }: { day: ItineraryDay; demo: boole
           <PartBlock
             key={part.key}
             label={part.label}
+            part={part.key}
+            date={day.date}
             activities={day[part.key]}
             demo={demo}
+            tripId={tripId}
           />
         ))}
       </div>
@@ -35,12 +46,18 @@ export function ItineraryDayCard({ day, demo }: { day: ItineraryDay; demo: boole
 
 function PartBlock({
   label,
+  part,
+  date,
   activities,
   demo,
+  tripId,
 }: {
   label: string;
+  part: "morning" | "afternoon" | "evening";
+  date: string;
   activities: ItineraryActivity[];
   demo: boolean;
+  tripId?: string;
 }) {
   if (activities.length === 0) {
     return null;
@@ -55,6 +72,10 @@ function PartBlock({
             key={`${activity.startTime}-${activity.title}-${index}`}
             activity={activity}
             demo={demo}
+            tripId={tripId}
+            date={date}
+            part={part}
+            index={index}
           />
         ))}
       </div>

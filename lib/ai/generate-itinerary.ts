@@ -13,6 +13,9 @@ import {
 } from "@/lib/db/ai-usage";
 import { readItineraryForUser, saveItineraryForUser } from "@/lib/db/itineraries";
 import { getTripForUser } from "@/lib/db/trips";
+import { enrichSavedItineraryPlaces } from "@/lib/itinerary/enrich-itinerary-places";
+import type { PlacesFetch } from "@/lib/google-maps/places";
+import type { MapsUsageStore } from "@/lib/google-maps/maps-usage";
 import type { ItinerarySettings } from "@/lib/ai/itinerary-settings";
 import {
   validateOwnedTripItineraryRequest,
@@ -69,10 +72,13 @@ export async function generateItineraryForUser(input: {
   interests: readonly string[];
   ipKey: string;
   fetch?: FetchImpl;
+  placesFetch?: PlacesFetch;
+  mapsUsageStore?: MapsUsageStore;
   now?: Date;
   settings?: ItinerarySettings;
 }): Promise<GenerateItineraryResult> {
   assertServerOnly();
+  const startedAt = Date.now();
 
   const owned = await getTripForUser(input.tripId, input.userId);
   if (!owned.ok) {
@@ -163,6 +169,25 @@ export async function generateItineraryForUser(input: {
       return { ok: false, code: "response", message: invalidResponseMessage };
     }
     return { ok: false, code: "unavailable", message: saveFailedMessage };
+  }
+
+  try {
+    const savedItinerary = await readItineraryForUser(input.tripId, input.userId);
+    if (savedItinerary.ok && savedItinerary.itinerary) {
+      await enrichSavedItineraryPlaces({
+        itineraryId: saved.id,
+        userId: input.userId,
+        tripId: input.tripId,
+        itinerary: savedItinerary.itinerary,
+        destination: owned.trip.destination,
+        startedAt,
+        fetch: input.placesFetch,
+        usageStore: input.mapsUsageStore,
+        now: input.now,
+      });
+    }
+  } catch {
+    // Enrichment must not fail a saved itinerary.
   }
 
   const stored = await readSavedItinerary(input.tripId, input.userId);
