@@ -162,7 +162,7 @@ async function incrementMonth(sku: MapsSku, month: string, max: number) {
     const updated = await MapsUsageMonth.findOneAndUpdate(
       { sku, month, count: { $lt: max } },
       { $inc: { count: 1 }, $setOnInsert: { sku, month } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     );
     return Boolean(updated);
   } catch (error) {
@@ -172,7 +172,7 @@ async function incrementMonth(sku: MapsSku, month: string, max: number) {
     const updated = await MapsUsageMonth.findOneAndUpdate(
       { sku, month, count: { $lt: max } },
       { $inc: { count: 1 } },
-      { new: true },
+      { returnDocument: "after" },
     );
     return Boolean(updated);
   }
@@ -193,7 +193,7 @@ async function incrementDay(
     const updated = await MapsUsageDay.findOneAndUpdate(
       { sku, scope, key, day, count: { $lt: max } },
       { $inc: { count: 1 }, $setOnInsert: { sku, scope, key, day } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     );
     return Boolean(updated);
   } catch (error) {
@@ -203,7 +203,7 @@ async function incrementDay(
     const updated = await MapsUsageDay.findOneAndUpdate(
       { sku, scope, key, day, count: { $lt: max } },
       { $inc: { count: 1 } },
-      { new: true },
+      { returnDocument: "after" },
     );
     return Boolean(updated);
   }
@@ -218,7 +218,7 @@ async function incrementItinerary(sku: MapsSku, itineraryId: string, max: number
     const updated = await MapsUsageItinerary.findOneAndUpdate(
       { sku, itineraryId, count: { $lt: max } },
       { $inc: { count: 1 }, $setOnInsert: { sku, itineraryId } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     );
     return Boolean(updated);
   } catch (error) {
@@ -228,7 +228,7 @@ async function incrementItinerary(sku: MapsSku, itineraryId: string, max: number
     const updated = await MapsUsageItinerary.findOneAndUpdate(
       { sku, itineraryId, count: { $lt: max } },
       { $inc: { count: 1 } },
-      { new: true },
+      { returnDocument: "after" },
     );
     return Boolean(updated);
   }
