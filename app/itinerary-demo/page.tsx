@@ -6,7 +6,7 @@ import { demoTrip, readDemoItinerary } from "@/lib/ai/itinerary-demo";
 
 export const metadata: Metadata = {
   title: "תצוגת הדגמה",
-  description: "מסך זמני להדגמת מבנה המסלול. הנתונים אינם בדיקה מול אתרים אמיתיים.",
+  description: "הדגמת מבנה המסלול. הנתונים אינם בדיקה מול אתרים אמיתיים.",
 };
 
 const demoErrorMessage = "זו הדגמה של מצב שגיאה. לא נוצר כאן מסלול אמיתי.";
@@ -21,7 +21,7 @@ export default function ItineraryDemoPage({
       <Container>
         <h1 className="text-3xl font-semibold text-navy sm:text-4xl">תצוגת מסלול</h1>
         <p className="mt-3 max-w-2xl text-base leading-7 text-muted">
-          זהו מסך הדגמה זמני עד לחיבור יצירת המסלול. הנתונים כאן לא נבדקו מול אתרים אמיתיים ולא הגיעו מבינה מלאכותית.
+          זוהי הדגמה של מבנה המסלול. הנתונים כאן לא נבדקו מול אתרים אמיתיים ולא הגיעו מבינה מלאכותית.
         </p>
         <div className="mt-8">
           <Suspense fallback={<ItineraryView status="loading" demo />}>

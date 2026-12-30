@@ -90,7 +90,7 @@ export function SampleItinerary() {
             תצוגת הדגמה המלאה
           </Button>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
-            המסך הזמני מציג נתוני הדגמה בלבד, לא מחירים שנבדקו ולא מסלול שנוצר בבינה מלאכותית.
+            הדוגמה מציגה נתוני הדגמה בלבד — לא מחירים שנבדקו ולא מסלול שנוצר בבינה מלאכותית.
           </p>
         </div>
       </Container>
