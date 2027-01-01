@@ -2,12 +2,15 @@ import type { ItineraryActivity } from "@/lib/validators/itinerary-response";
 
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const transitWindowSlackMs = 14 * 60 * 60 * 1000;
+
+export type LocalDepartureActivity = Pick<ItineraryActivity, "startTime" | "endTime" | "durationMinutes">;
 
 export type LocalDepartureResult =
   | { ok: true; date: string; time: string }
   | { ok: false; code: "missing_end_time" | "invalid_departure_time" };
 
-export function resolveLocalDeparture(date: string, activity: ItineraryActivity): LocalDepartureResult {
+export function resolveLocalDeparture(date: string, activity: LocalDepartureActivity): LocalDepartureResult {
   if (!datePattern.test(date) || !timePattern.test(activity.startTime)) {
     return { ok: false, code: "invalid_departure_time" };
   }
@@ -64,6 +67,21 @@ export function isWithinTransitWindow(departureUtcIso: string, now: Date) {
   const min = now.getTime() - 7 * 24 * 60 * 60 * 1000;
   const max = now.getTime() + 100 * 24 * 60 * 60 * 1000;
   return departure >= min && departure <= max;
+}
+
+export function isDefinitelyOutsideTransitWindow(date: string, time: string, now: Date) {
+  if (!datePattern.test(date) || !timePattern.test(time)) {
+    return false;
+  }
+
+  const localAsUtc = Date.parse(`${date}T${time}:00.000Z`);
+  if (!Number.isFinite(localAsUtc)) {
+    return false;
+  }
+
+  const min = now.getTime() - 7 * 24 * 60 * 60 * 1000 - transitWindowSlackMs;
+  const max = now.getTime() + 100 * 24 * 60 * 60 * 1000 + transitWindowSlackMs;
+  return localAsUtc < min || localAsUtc > max;
 }
 
 function addMinutes(time: string, minutes: number) {

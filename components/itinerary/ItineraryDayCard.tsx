@@ -1,7 +1,14 @@
 import { ItineraryActivityCard } from "@/components/itinerary/ItineraryActivityCard";
 import { ItineraryRichText } from "@/components/itinerary/ItineraryRichText";
+import { RouteLegControls } from "@/components/itinerary/RouteLegControls";
 import { Card } from "@/components/ui/Card";
-import type { ItineraryActivity, ItineraryDay } from "@/lib/validators/itinerary-response";
+import { readTransitButtonState } from "@/lib/itinerary/route-display";
+import {
+  flattenItineraryDay,
+  listEligibleRouteOrigins,
+  routeOriginKey,
+} from "@/lib/itinerary/route-legs";
+import type { ItineraryDay } from "@/lib/validators/itinerary-response";
 
 const parts = [
   { key: "morning", label: "בוקר" },
@@ -18,6 +25,10 @@ export function ItineraryDayCard({
   demo: boolean;
   tripId?: string;
 }) {
+  const flattened = flattenItineraryDay(day);
+  const eligibleOrigins = new Set(listEligibleRouteOrigins(day).map((origin) => routeOriginKey(origin)));
+  const now = tripId ? new Date() : null;
+
   return (
     <Card className="min-w-0 overflow-hidden p-0">
       <div className="min-w-0 border-b border-line px-5 py-5 sm:px-6">
@@ -28,58 +39,66 @@ export function ItineraryDayCard({
         <ItineraryRichText className="mt-2 text-sm leading-6 text-muted" text={day.summary} />
       </div>
       <div className="grid gap-0">
-        {parts.map((part) => (
-          <PartBlock
-            key={part.key}
-            label={part.label}
-            part={part.key}
-            date={day.date}
-            activities={day[part.key]}
-            demo={demo}
-            tripId={tripId}
-          />
-        ))}
+        {parts.map((part) => {
+          const activities = flattened.filter((item) => item.part === part.key);
+          if (activities.length === 0) {
+            return null;
+          }
+
+          return (
+            <section
+              key={part.key}
+              className="min-w-0 border-b border-line px-5 py-5 last:border-b-0 sm:px-6"
+            >
+              <h3 className="text-xs font-semibold text-sky-deep">{part.label}</h3>
+              <div className="mt-3 grid gap-3">
+                {activities.map((item) => (
+                  <div
+                    key={`${item.part}-${item.index}-${item.activity.startTime}-${item.activity.title}`}
+                    className="grid gap-3"
+                  >
+                    <ItineraryActivityCard
+                      activity={item.activity}
+                      demo={demo}
+                      tripId={tripId}
+                      date={item.date}
+                      part={item.part}
+                      index={item.index}
+                    />
+                    {tripId && now && eligibleOrigins.has(routeOriginKey(item)) ? (
+                      <RouteLegForOrigin tripId={tripId} item={item} now={now} />
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </Card>
   );
 }
 
-function PartBlock({
-  label,
-  part,
-  date,
-  activities,
-  demo,
+function RouteLegForOrigin({
   tripId,
+  item,
+  now,
 }: {
-  label: string;
-  part: "morning" | "afternoon" | "evening";
-  date: string;
-  activities: ItineraryActivity[];
-  demo: boolean;
-  tripId?: string;
+  tripId: string;
+  item: ReturnType<typeof flattenItineraryDay>[number];
+  now: Date;
 }) {
-  if (activities.length === 0) {
-    return null;
-  }
+  const transit = readTransitButtonState(item.date, item.activity, now);
 
   return (
-    <section className="min-w-0 border-b border-line px-5 py-5 last:border-b-0 sm:px-6">
-      <h3 className="text-xs font-semibold text-sky-deep">{label}</h3>
-      <div className="mt-3 grid gap-3">
-        {activities.map((activity, index) => (
-          <ItineraryActivityCard
-            key={`${activity.startTime}-${activity.title}-${index}`}
-            activity={activity}
-            demo={demo}
-            tripId={tripId}
-            date={date}
-            part={part}
-            index={index}
-          />
-        ))}
-      </div>
-    </section>
+    <RouteLegControls
+      tripId={tripId}
+      date={item.date}
+      part={item.part}
+      index={item.index}
+      transitEnabled={transit.enabled}
+      transitMessage={transit.enabled ? null : transit.message}
+    />
   );
 }
 
