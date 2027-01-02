@@ -52,24 +52,36 @@ export function ItineraryDayCard({
             >
               <h3 className="text-xs font-semibold text-sky-deep">{part.label}</h3>
               <div className="mt-3 grid gap-3">
-                {activities.map((item) => (
-                  <div
-                    key={`${item.part}-${item.index}-${item.activity.startTime}-${item.activity.title}`}
-                    className="grid gap-3"
-                  >
-                    <ItineraryActivityCard
-                      activity={item.activity}
-                      demo={demo}
-                      tripId={tripId}
-                      date={item.date}
-                      part={item.part}
-                      index={item.index}
-                    />
-                    {tripId && now && eligibleOrigins.has(routeOriginKey(item)) ? (
-                      <RouteLegForOrigin tripId={tripId} item={item} now={now} />
-                    ) : null}
-                  </div>
-                ))}
+                {activities.map((item) => {
+                  const originIndex = flattened.findIndex(
+                    (candidate) => candidate.part === item.part && candidate.index === item.index,
+                  );
+                  const destination = originIndex >= 0 ? flattened[originIndex + 1] : undefined;
+
+                  return (
+                    <div
+                      key={`${item.part}-${item.index}-${item.activity.startTime}-${item.activity.title}`}
+                      className="grid gap-3"
+                    >
+                      <ItineraryActivityCard
+                        activity={item.activity}
+                        demo={demo}
+                        tripId={tripId}
+                        date={item.date}
+                        part={item.part}
+                        index={item.index}
+                      />
+                      {tripId && now && destination && eligibleOrigins.has(routeOriginKey(item)) ? (
+                        <RouteLegForOrigin
+                          tripId={tripId}
+                          item={item}
+                          destinationStartTime={destination.activity.startTime}
+                          now={now}
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           );
@@ -82,10 +94,12 @@ export function ItineraryDayCard({
 function RouteLegForOrigin({
   tripId,
   item,
+  destinationStartTime,
   now,
 }: {
   tripId: string;
   item: ReturnType<typeof flattenItineraryDay>[number];
+  destinationStartTime: string;
   now: Date;
 }) {
   const transit = readTransitButtonState(item.date, item.activity, now);
@@ -98,6 +112,10 @@ function RouteLegForOrigin({
       index={item.index}
       transitEnabled={transit.enabled}
       transitMessage={transit.enabled ? null : transit.message}
+      originStartTime={item.activity.startTime}
+      originEndTime={item.activity.endTime}
+      originDurationMinutes={item.activity.durationMinutes}
+      destinationStartTime={destinationStartTime}
     />
   );
 }

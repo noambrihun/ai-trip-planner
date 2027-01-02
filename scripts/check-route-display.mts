@@ -53,7 +53,7 @@ const nearWindow = readTransitButtonState("2027-04-10", activity({}), now);
 
 const report = {
   walkLabel: routeTravelModeLabels.WALK === "הליכה",
-  driveLabel: routeTravelModeLabels.DRIVE === "רכב",
+  driveLabel: routeTravelModeLabels.DRIVE === "מונית / רכב",
   transitLabel: routeTravelModeLabels.TRANSIT === "תחבורה ציבורית",
   shortDuration: formatRouteDuration(45) === "פחות מדקה",
   twelveMinutes: formatRouteDuration(720) === "12 דקות",
@@ -62,7 +62,7 @@ const report = {
   kilometers: formatRouteDistance(3200) === "3.2 ק\"מ",
   wholeKilometers: formatRouteDistance(5000) === "5 ק\"מ",
   walkLine: formatRouteResultLine("WALK", 720, 900) === "הליכה | 12 דקות | 900 מטר",
-  driveLine: formatRouteResultLine("DRIVE", 480, 3200) === "רכב | 8 דקות | 3.2 ק\"מ",
+  driveLine: formatRouteResultLine("DRIVE", 480, 3200) === "מונית / רכב | 8 דקות | 3.2 ק\"מ",
   transitLine:
     formatRouteResultLine("TRANSIT", 1500, 5400) === "תחבורה ציבורית | 25 דקות | 5.4 ק\"מ",
   transitUsesEndTime: withEndTime.enabled,

@@ -7,9 +7,12 @@ import {
 
 export const routeTravelModeLabels: Record<RouteTravelMode, string> = {
   WALK: "הליכה",
-  DRIVE: "רכב",
+  DRIVE: "מונית / רכב",
   TRANSIT: "תחבורה ציבורית",
 };
+
+export const driveTimeDisclaimer = "זמן הנסיעה אינו כולל המתנה למונית או מחיר נסיעה.";
+export const missingScheduleRecommendMessage = "אין מספיק נתוני זמן כדי להמליץ על אמצעי תחבורה.";
 
 export type TransitButtonState =
   | { enabled: true }
@@ -62,6 +65,10 @@ export function formatRouteResultLine(
   }
 
   return `${routeTravelModeLabels[travelMode]} | ${duration} | ${distance}`;
+}
+
+export function formatLateArrivalWarning(durationMinutes: number, gapMinutes: number) {
+  return `זמן ההגעה המשוער הוא ${durationMinutes} דקות, אך נותרו רק ${gapMinutes} דקות עד הפעילות הבאה. קיים סיכון לאיחור.`;
 }
 
 export function readTransitButtonState(

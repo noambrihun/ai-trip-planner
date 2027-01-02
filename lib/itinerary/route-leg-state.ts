@@ -1,5 +1,7 @@
 import type { RouteTravelMode } from "@/lib/google-maps/route-types";
 
+export type RouteLegPending = RouteTravelMode | "RECOMMEND";
+
 export type RouteLegResult = {
   travelMode: RouteTravelMode;
   distanceMeters: number;
@@ -8,9 +10,11 @@ export type RouteLegResult = {
 
 export type RouteLegState = {
   selectedMode: RouteTravelMode | null;
-  pendingMode: RouteTravelMode | null;
+  pendingMode: RouteLegPending | null;
   result: RouteLegResult | null;
   message: string | null;
+  recommended: boolean;
+  explanation: string | null;
 };
 
 export const initialRouteLegState: RouteLegState = {
@@ -18,6 +22,8 @@ export const initialRouteLegState: RouteLegState = {
   pendingMode: null,
   result: null,
   message: null,
+  recommended: false,
+  explanation: null,
 };
 
 export function requestRouteMode(
@@ -28,7 +34,7 @@ export function requestRouteMode(
     return { state, shouldFetch: false };
   }
 
-  if (state.selectedMode === travelMode && state.result && !state.message) {
+  if (state.selectedMode === travelMode && state.result && !state.message && !state.recommended) {
     return { state, shouldFetch: false };
   }
 
@@ -38,6 +44,26 @@ export function requestRouteMode(
       pendingMode: travelMode,
       result: null,
       message: null,
+      recommended: false,
+      explanation: null,
+    },
+    shouldFetch: true,
+  };
+}
+
+export function requestRouteRecommend(state: RouteLegState): { state: RouteLegState; shouldFetch: boolean } {
+  if (state.pendingMode) {
+    return { state, shouldFetch: false };
+  }
+
+  return {
+    state: {
+      selectedMode: null,
+      pendingMode: "RECOMMEND",
+      result: null,
+      message: null,
+      recommended: false,
+      explanation: null,
     },
     shouldFetch: true,
   };
@@ -53,6 +79,27 @@ export function resolveRouteSuccess(state: RouteLegState, result: RouteLegResult
     pendingMode: null,
     result,
     message: null,
+    recommended: false,
+    explanation: null,
+  };
+}
+
+export function resolveRecommendSuccess(
+  state: RouteLegState,
+  result: RouteLegResult,
+  explanation: string,
+): RouteLegState {
+  if (state.pendingMode !== "RECOMMEND") {
+    return state;
+  }
+
+  return {
+    selectedMode: result.travelMode,
+    pendingMode: null,
+    result,
+    message: null,
+    recommended: true,
+    explanation,
   };
 }
 
@@ -62,9 +109,11 @@ export function resolveRouteFailure(state: RouteLegState, message: string): Rout
   }
 
   return {
-    selectedMode: state.selectedMode,
+    selectedMode: state.pendingMode === "RECOMMEND" ? null : state.selectedMode,
     pendingMode: null,
     result: null,
     message,
+    recommended: false,
+    explanation: null,
   };
 }
