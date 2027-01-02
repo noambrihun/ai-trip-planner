@@ -1,6 +1,7 @@
 import { matchPlaceCandidates } from "../lib/google-maps/place-matcher.ts";
 import { buildActivityPlaceQuery, isGenericActivity } from "../lib/itinerary/place-query.ts";
 import { emptyItineraryPlace } from "../lib/itinerary/normalize-itinerary.ts";
+import { googleMapsSearchUrl } from "../lib/itinerary/maps-links.ts";
 import type { ItineraryActivity } from "../lib/validators/itinerary-response.ts";
 import type { PlaceCandidate } from "../lib/google-maps/place-types.ts";
 
@@ -136,6 +137,117 @@ const closed = matchPlaceCandidates(
 );
 const rest = activity({ title: "חזרה רגועה", category: "rest" });
 const lunch = activity({ title: "ארוחת צהריים", category: "food" });
+const restWithPlace = activity({
+  title: "מנוחה בגן העיר",
+  originalName: "City Park Garden",
+  category: "rest",
+  area: "מרכז העיר",
+});
+const stadium = matchPlaceCandidates(
+  buildActivityPlaceQuery(
+    activity({
+      title: "אצטדיון העיר",
+      originalName: "City Football Stadium",
+      category: "attraction",
+    }),
+    { destination: "פריז", countryCode: "FR" },
+  ),
+  [
+    candidate({
+      id: "ChIJStadium001",
+      displayName: "City Football Stadium",
+      formattedAddress: "1 Avenue du Stade, Paris, France",
+      types: ["stadium", "tourist_attraction"],
+      primaryType: "stadium",
+    }),
+  ],
+  { destination: "פריז", countryCode: "FR" },
+);
+const museum = matchPlaceCandidates(
+  buildActivityPlaceQuery(
+    activity({
+      title: "מוזיאון העיר",
+      originalName: "City Fine Arts Museum",
+      category: "museum",
+    }),
+    { destination: "פריז", countryCode: "FR" },
+  ),
+  [
+    candidate({
+      id: "ChIJMuseum0001",
+      displayName: "City Fine Arts Museum",
+      formattedAddress: "10 Rue du Musee, Paris, France",
+      types: ["museum"],
+      primaryType: "museum",
+    }),
+  ],
+  { destination: "פריז", countryCode: "FR" },
+);
+const countryDestination = matchPlaceCandidates(
+  buildActivityPlaceQuery(
+    activity({
+      title: "מוזיאון העיר",
+      originalName: "City Fine Arts Museum",
+      category: "museum",
+    }),
+    { destination: "צרפת", countryCode: null },
+  ),
+  [
+    candidate({
+      id: "ChIJMuseum0002",
+      displayName: "City Fine Arts Museum",
+      formattedAddress: "10 Rue du Musee, Paris, France",
+      types: ["museum"],
+      primaryType: "museum",
+    }),
+  ],
+  { destination: "צרפת", countryCode: null },
+);
+const wrongCity = matchPlaceCandidates(
+  buildActivityPlaceQuery(
+    activity({
+      title: "מוזיאון העיר",
+      originalName: "City Fine Arts Museum",
+      category: "museum",
+      area: "פורטו",
+    }),
+    { destination: "ליסבון", countryCode: "PT" },
+  ),
+  [
+    candidate({
+      id: "ChIJWrongCity1",
+      displayName: "City Fine Arts Museum",
+      formattedAddress: "Rua do Museu, Lisbon, Portugal",
+      addressComponents: [
+        { longText: "Lisbon", shortText: "Lisbon", types: ["locality"] },
+        { longText: "Portugal", shortText: "PT", types: ["country"] },
+      ],
+      types: ["museum"],
+      primaryType: "museum",
+    }),
+  ],
+  { destination: "ליסבון", countryCode: "PT" },
+);
+const stadiumVsMuseum = matchPlaceCandidates(
+  buildActivityPlaceQuery(
+    activity({
+      title: "אצטדיון העיר",
+      originalName: "City Football Stadium",
+      category: "attraction",
+    }),
+    { destination: "פריז", countryCode: "FR" },
+  ),
+  [
+    candidate({
+      id: "ChIJCityMuseum",
+      displayName: "City Football Museum",
+      formattedAddress: "2 Avenue du Musee, Paris, France",
+      types: ["museum"],
+      primaryType: "museum",
+    }),
+  ],
+  { destination: "פריז", countryCode: "FR" },
+);
 
 const report = {
   queryBuilt: query.searchable && query.query?.includes("Jardin des Tuileries") === true && query.query.includes("פריז"),
@@ -146,7 +258,16 @@ const report = {
   closedRejected: closed.status === "not_found",
   restSkipped: isGenericActivity(rest) && buildActivityPlaceQuery(rest, { destination: "פריז", countryCode: null }).searchable === false,
   lunchSkipped: isGenericActivity(lunch),
+  restWithPlaceSearched:
+    isGenericActivity(restWithPlace) === false &&
+    buildActivityPlaceQuery(restWithPlace, { destination: "פריז", countryCode: "FR" }).searchable === true,
+  stadiumMatched: stadium.status === "verified" && stadium.place?.id === "ChIJStadium001",
+  museumMatched: museum.status === "verified" && museum.place?.id === "ChIJMuseum0001",
+  countryDestinationMatched: countryDestination.status === "verified",
+  wrongCityRejected: wrongCity.status === "not_found",
+  stadiumNotConfusedWithMuseum: stadiumVsMuseum.status === "not_found",
   missingNotFound: matchPlaceCandidates(query, [], { destination: "פריז", countryCode: "FR" }).status === "not_found",
+  manualSearchUrl: googleMapsSearchUrl("City Park Garden, Paris").includes("query=City+Park+Garden"),
 };
 
 console.log(JSON.stringify(report));

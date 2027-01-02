@@ -1,6 +1,7 @@
 import { ItineraryActivityCard } from "@/components/itinerary/ItineraryActivityCard";
 import { ItineraryRichText } from "@/components/itinerary/ItineraryRichText";
 import { RouteLegControls } from "@/components/itinerary/RouteLegControls";
+import { ShowDayMapButton } from "@/components/itinerary/ShowDayMapButton";
 import { Card } from "@/components/ui/Card";
 import { readTransitButtonState } from "@/lib/itinerary/route-display";
 import {
@@ -20,10 +21,12 @@ export function ItineraryDayCard({
   day,
   demo,
   tripId,
+  onShowMap,
 }: {
   day: ItineraryDay;
   demo: boolean;
   tripId?: string;
+  onShowMap?: () => void;
 }) {
   const flattened = flattenItineraryDay(day);
   const eligibleOrigins = new Set(listEligibleRouteOrigins(day).map((origin) => routeOriginKey(origin)));
@@ -32,10 +35,15 @@ export function ItineraryDayCard({
   return (
     <Card className="min-w-0 overflow-hidden p-0">
       <div className="min-w-0 border-b border-line px-5 py-5 sm:px-6">
-        <p className="text-sm font-semibold text-sky-deep">{formatDate(day.date)}</p>
-        <h2 className="mt-1 text-xl font-semibold text-navy">
-          <ItineraryRichText text={day.title} />
-        </h2>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-sky-deep">{formatDate(day.date)}</p>
+            <h2 className="mt-1 text-xl font-semibold text-navy">
+              <ItineraryRichText text={day.title} />
+            </h2>
+          </div>
+          {onShowMap ? <ShowDayMapButton onClick={onShowMap} /> : null}
+        </div>
         <ItineraryRichText className="mt-2 text-sm leading-6 text-muted" text={day.summary} />
       </div>
       <div className="grid gap-0">

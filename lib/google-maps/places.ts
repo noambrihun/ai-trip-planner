@@ -69,6 +69,7 @@ export async function searchPlacesText(
   options?: {
     fetch?: PlacesFetch;
     regionCode?: string | null;
+    languageCode?: "he" | "en";
     timeoutMs?: number;
   },
 ): Promise<PlaceSearchResult> {
@@ -81,7 +82,7 @@ export async function searchPlacesText(
   const body: Record<string, unknown> = {
     textQuery: query,
     pageSize: 5,
-    languageCode: "he",
+    languageCode: options?.languageCode ?? "he",
   };
   if (options?.regionCode) {
     body.regionCode = options.regionCode;

@@ -4,22 +4,14 @@ import type {
   PlaceMatchStatus,
   PlaceSearchContext,
 } from "@/lib/google-maps/place-types";
-
-const cityAliases: Record<string, string[]> = {
-  פריז: ["paris"],
-  אתונה: ["athens", "athina"],
-  רומא: ["rome", "roma"],
-  ברצלונה: ["barcelona"],
-  לונדון: ["london"],
-  מדריד: ["madrid"],
-  ברלין: ["berlin"],
-  וינה: ["vienna", "wien"],
-  אמסטרדם: ["amsterdam"],
-  ליסבון: ["lisbon", "lisboa"],
-  פראג: ["prague", "praha"],
-  בודפשט: ["budapest"],
-  ניויורק: ["new york"],
-};
+import {
+  cityNeedles,
+  countryNeedles,
+  locationNeedles,
+  normalizePlace,
+  resolveActivityPlaceContext,
+  resolveTripPlaceContext,
+} from "@/lib/itinerary/place-location-context";
 
 export type PlaceMatchDecision = {
   status: PlaceMatchStatus;
@@ -73,10 +65,16 @@ function scoreCandidate(
   if (candidate.businessStatus === "CLOSED_PERMANENTLY") {
     return -1;
   }
-  if (!countryMatches(candidate, context.countryCode)) {
+
+  const location = resolveActivityPlaceContext(
+    { area: query.area, title: query.name, originalName: query.originalName },
+    resolveTripPlaceContext(context.destination, context.countryCode),
+  );
+
+  if (!countryMatches(candidate, location)) {
     return -1;
   }
-  if (!cityMatches(candidate, context.destination)) {
+  if (!cityMatches(candidate, location)) {
     return -1;
   }
 
@@ -104,8 +102,8 @@ function bestNameScore(query: ActivityPlaceQuery, displayName: string) {
 }
 
 function nameSimilarity(left: string, right: string) {
-  const a = normalize(left);
-  const b = normalize(right);
+  const a = normalizePlace(left);
+  const b = normalizePlace(right);
   if (!a || !b) {
     return 0;
   }
@@ -116,36 +114,43 @@ function nameSimilarity(left: string, right: string) {
     return 86;
   }
 
-  const leftTokens = new Set(a.split(" ").filter(Boolean));
-  const rightTokens = new Set(b.split(" ").filter(Boolean));
-  const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
+  const leftTokens = tokens(a);
+  const rightTokens = tokens(b);
+  const overlap = [...leftTokens].filter((token) => rightTokens.has(token));
   const total = new Set([...leftTokens, ...rightTokens]).size;
-  return total === 0 ? 0 : Math.round((overlap / total) * 100);
+  const jaccard = total === 0 ? 0 : Math.round((overlap.length / total) * 100);
+  const significant = overlap.filter((token) => token.length >= 5);
+  if (significant.length >= 2) {
+    return Math.max(jaccard, 80);
+  }
+  return jaccard;
 }
 
-function cityMatches(candidate: PlaceCandidate, destination: string) {
-  const needles = destinationNeedles(destination);
+function tokens(value: string) {
+  return new Set(value.split(" ").filter(Boolean));
+}
+
+function cityMatches(candidate: PlaceCandidate, context: ReturnType<typeof resolveActivityPlaceContext>) {
+  const needles = cityNeedles(context.city);
   if (needles.length === 0) {
-    return false;
+    return locationNeedles(context).some((needle) => addressContains(candidate, needle));
   }
-
-  const haystacks = [
-    candidate.formattedAddress,
-    ...candidate.addressComponents.flatMap((component) => [component.longText, component.shortText]),
-  ];
-
-  return needles.some((needle) => haystacks.some((value) => containsNormalized(value, needle)));
+  return needles.some((needle) => addressContains(candidate, needle));
 }
 
-function countryMatches(candidate: PlaceCandidate, countryCode: string | null) {
-  if (!countryCode) {
+function countryMatches(candidate: PlaceCandidate, context: ReturnType<typeof resolveActivityPlaceContext>) {
+  if (context.countryCode) {
+    const country = candidate.addressComponents.find((component) => component.types.includes("country"));
+    if (country) {
+      return country.shortText.toUpperCase() === context.countryCode.toUpperCase();
+    }
+  }
+
+  const needles = countryNeedles(context);
+  if (needles.length === 0) {
     return true;
   }
-  const country = candidate.addressComponents.find((component) => component.types.includes("country"));
-  if (!country) {
-    return true;
-  }
-  return country.shortText.toUpperCase() === countryCode.toUpperCase();
+  return needles.some((needle) => addressContains(candidate, needle));
 }
 
 function categoryMatches(category: string | null, candidate: PlaceCandidate) {
@@ -167,14 +172,17 @@ const categoryTypes: Record<string, string[]> = {
   viewpoint: ["tourist_attraction", "observation_deck", "scenic_spot"],
   shopping: ["shopping_mall", "store", "market"],
   nightlife: ["bar", "night_club", "pub"],
-  attraction: ["tourist_attraction", "museum", "park", "church"],
+  attraction: ["tourist_attraction", "museum", "park", "church", "stadium"],
   culture: ["museum", "tourist_attraction", "church", "art_gallery"],
+  rest: ["park", "tourist_attraction", "natural_feature"],
 };
 
-function destinationNeedles(destination: string) {
-  const normalized = normalize(destination);
-  const aliases = cityAliases[destination.trim()] ?? cityAliases[normalized] ?? [];
-  return [normalized, ...aliases.map((alias) => normalize(alias))].filter(Boolean);
+function addressContains(candidate: PlaceCandidate, needle: string) {
+  const haystacks = [
+    candidate.formattedAddress,
+    ...candidate.addressComponents.flatMap((component) => [component.longText, component.shortText]),
+  ];
+  return haystacks.some((value) => containsNormalized(value, needle));
 }
 
 function hasValidLocation(candidate: PlaceCandidate) {
@@ -188,14 +196,5 @@ function hasValidLocation(candidate: PlaceCandidate) {
 }
 
 function containsNormalized(value: string, needle: string) {
-  return normalize(value).includes(normalize(needle));
-}
-
-function normalize(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+  return normalizePlace(value).includes(normalizePlace(needle));
 }

@@ -4,7 +4,11 @@ import { readMapsSettings, type MapsSettings } from "@/lib/google-maps/maps-sett
 import { searchPlacesText, type PlacesFetch } from "@/lib/google-maps/places";
 import type { PlaceMatchStatus, PlaceSearchContext } from "@/lib/google-maps/place-types";
 import { savePlaceMatches, type StoredPlaceMatch } from "@/lib/db/place-matches";
-import { buildActivityPlaceQuery } from "@/lib/itinerary/place-query";
+import {
+  activitySearchContext,
+  buildActivityPlaceQuery,
+  searchLanguageForActivity,
+} from "@/lib/itinerary/place-query";
 import type { ValidatedItinerary } from "@/lib/validators/itinerary-response";
 
 const parts = ["morning", "afternoon", "evening"] as const;
@@ -20,6 +24,9 @@ export async function enrichSavedItineraryPlaces(input: {
   usageStore?: MapsUsageStore;
   settings?: MapsSettings;
   now?: Date;
+  onlyUnverified?: boolean;
+  existingMatches?: readonly StoredPlaceMatch[];
+  allowedDates?: readonly string[];
 }) {
   const loaded = input.settings ? { ok: true as const, settings: input.settings } : readMapsSettings();
   if (!loaded.ok || !loaded.settings.enabled) {
@@ -39,7 +46,21 @@ export async function enrichSavedItineraryPlaces(input: {
   };
   const matches: StoredPlaceMatch[] = [];
   const cache = new Map<string, Promise<StoredPlaceMatch>>();
-  const jobs = listJobs(input.itinerary);
+  const verifiedKeys = new Set(
+    (input.existingMatches ?? [])
+      .filter((match) => match.matchStatus === "verified" && Boolean(match.placeId))
+      .map((match) => `${match.date}:${match.part}:${match.index}`),
+  );
+  const allowedDates = input.allowedDates ? new Set(input.allowedDates) : null;
+  const jobs = listJobs(input.itinerary).filter((job) => {
+    if (allowedDates && !allowedDates.has(job.date)) {
+      return false;
+    }
+    if (!input.onlyUnverified) {
+      return true;
+    }
+    return !verifiedKeys.has(`${job.date}:${job.part}:${job.index}`);
+  });
 
   await runPool(jobs, loaded.settings.maxConcurrent, async (job) => {
     if (Date.now() >= deadline) {
@@ -53,8 +74,20 @@ export async function enrichSavedItineraryPlaces(input: {
       return;
     }
 
-    const pending = cache.get(query.query) ?? lookupPlace(query.query, query, context, input, loaded.settings, deadline);
-    cache.set(query.query, pending);
+    const activityContext = activitySearchContext(job.activity, context);
+    const cacheKey = `${query.query}|${searchLanguageForActivity(job.activity)}`;
+    const pending =
+      cache.get(cacheKey) ??
+      lookupPlace(
+        query.query,
+        query,
+        activityContext,
+        searchLanguageForActivity(job.activity),
+        input,
+        loaded.settings,
+        deadline,
+      );
+    cache.set(cacheKey, pending);
     const stored = await pending;
     matches.push({ ...stored, date: job.date, part: job.part, index: job.index });
   });
@@ -68,6 +101,7 @@ async function lookupPlace(
   queryText: string,
   query: ReturnType<typeof buildActivityPlaceQuery>,
   context: PlaceSearchContext,
+  languageCode: "he" | "en",
   input: {
     userId: string;
     itineraryId: string;
@@ -87,6 +121,8 @@ async function lookupPlace(
     settings,
     now: input.now,
     timeoutMs: Math.min(settings.requestTimeoutMs, Math.max(1, deadline - Date.now())),
+    regionCode: context.countryCode,
+    languageCode,
   });
 
   const decision = result.ok
@@ -111,6 +147,8 @@ async function searchWithRetry(input: {
   settings: MapsSettings;
   now?: Date;
   timeoutMs: number;
+  regionCode?: string | null;
+  languageCode?: "he" | "en";
 }) {
   const first = await consumeAndSearch(input);
   if (first.ok || !first.retryable) {
@@ -128,6 +166,8 @@ async function consumeAndSearch(input: {
   settings: MapsSettings;
   now?: Date;
   timeoutMs: number;
+  regionCode?: string | null;
+  languageCode?: "he" | "en";
 }) {
   const usage = await consumeMapsUsage(
     {
@@ -146,6 +186,8 @@ async function consumeAndSearch(input: {
   return searchPlacesText(input.query, {
     fetch: input.fetch,
     timeoutMs: input.timeoutMs,
+    regionCode: input.regionCode,
+    languageCode: input.languageCode,
   });
 }
 

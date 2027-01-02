@@ -18,6 +18,15 @@ export type ReadItineraryResult =
   | { ok: true; itinerary: ValidatedItinerary | null; trip: ItineraryRequest | null }
   | { ok: false; code: "database" };
 
+export type ReadOwnedItineraryRecordResult =
+  | {
+      ok: true;
+      itineraryId: string | null;
+      itinerary: ValidatedItinerary | null;
+      trip: ItineraryRequest | null;
+    }
+  | { ok: false; code: "database" };
+
 const objectIdPattern = /^[a-fA-F0-9]{24}$/;
 let itineraryIndexesReady: Promise<void> | null = null;
 
@@ -108,6 +117,46 @@ export async function readItineraryForUser(
     const matches = await readPlaceMatchesForUser(tripId, userId);
     return {
       ok: true,
+      itinerary: attachPlaceMatches(checked.itinerary, matches),
+      trip: owned.trip,
+    };
+  } catch {
+    return { ok: false, code: "database" };
+  }
+}
+
+export async function readOwnedItineraryRecord(
+  tripId: string,
+  userId: string,
+): Promise<ReadOwnedItineraryRecordResult> {
+  assertServerOnly();
+  const owned = await readOwnedTrip(tripId, userId);
+  if (!owned.ok) {
+    if (owned.code === "database") {
+      return { ok: false, code: "database" };
+    }
+    return { ok: true, itineraryId: null, itinerary: null, trip: null };
+  }
+
+  try {
+    await connectDB();
+    const document = await Itinerary.findOne({
+      tripId: owned.tripObjectId,
+      userId: owned.userObjectId,
+    });
+    if (!document) {
+      return { ok: true, itineraryId: null, itinerary: null, trip: owned.trip };
+    }
+
+    const checked = validateItineraryResponse(document.rawJson, owned.trip, document.sources);
+    if (!checked.ok) {
+      return { ok: true, itineraryId: document.id, itinerary: null, trip: owned.trip };
+    }
+
+    const matches = await readPlaceMatchesForUser(tripId, userId);
+    return {
+      ok: true,
+      itineraryId: document.id,
       itinerary: attachPlaceMatches(checked.itinerary, matches),
       trip: owned.trip,
     };

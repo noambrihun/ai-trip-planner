@@ -1,5 +1,6 @@
-import { ItineraryDayCard } from "@/components/itinerary/ItineraryDayCard";
+import { ItineraryDays } from "@/components/itinerary/ItineraryDays";
 import { ItineraryRichText } from "@/components/itinerary/ItineraryRichText";
+import { ReverifyPlacesButton } from "@/components/itinerary/ReverifyPlacesButton";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import type { ValidatedItinerary } from "@/lib/validators/itinerary-response";
@@ -70,14 +71,18 @@ export function ItineraryView({
         {itinerary.tripNotes ? (
           <ItineraryRichText className="mt-3 text-sm leading-6 text-muted" text={itinerary.tripNotes} />
         ) : null}
+        {tripId && !demo ? (
+          <div className="mt-5">
+            <ReverifyPlacesButton tripId={tripId} />
+          </div>
+        ) : null}
       </Card>
-      <ol className="grid gap-4">
-        {itinerary.days.map((day) => (
-          <li key={day.date}>
-            <ItineraryDayCard day={day} demo={demo} tripId={tripId} />
-          </li>
-        ))}
-      </ol>
+      <ItineraryDays
+        days={itinerary.days}
+        demo={demo}
+        tripId={tripId}
+        destination={header.destination}
+      />
     </div>
   );
 }
